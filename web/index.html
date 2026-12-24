@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
-<title>Certificate chain demo</title>
+<title>Ayush's Credential Verification Portal</title>
 <meta name="claude:search" content="Interactive browser demo of a decentralized academic certificate verification system. Create a university key, issue and sign a certificate, anchor it on a three-node proof-of-work blockchain, verify it, then try tampering attacks and revocation. Also called a verifiable credential or blockchain diploma verifier simulation.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
@@ -39,7 +39,6 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.15}
 h2{font-size:1.05rem}
 .top{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
 .top p{margin:0;color:var(--muted);max-width:70ch}
-.note{background:var(--warn-soft);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;margin-top:6px;max-width:80ch}
 .grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -96,9 +95,8 @@ pre{margin:0;background:var(--code);color:var(--code-fg);font-family:var(--font-
 
 <div class="wrap">
   <header class="top">
-    <h1>Certificate chain demo</h1>
+    <h1>Ayush's Credential Verification Portal</h1>
     <p>A decentralized verifiable-credential system for academic certificates. The university signs a certificate, the student keeps it in their own wallet, and only a fingerprint goes on a proof-of-work blockchain held by three nodes. Anyone can verify it without asking the university.</p>
-    <div class="note">This is a browser simulation of the Bash prototype from the report. The three nodes are copies kept in this page, not separate computers. All data is sample data and disappears when you reload.</div>
     <div class="pillars">
       <div><b>Blockchain</b><span>Hash-linked blocks with proof of work and a Merkle root. Records: register issuer, issue, revoke.</span></div>
       <div><b>Decentralization</b><span>Three nodes keep their own copy. A verifier needs 2 of 3 to agree. No single server decides.</span></div>
