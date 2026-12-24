@@ -19,7 +19,7 @@ jq '.credentialSubject.gpa = "4.00"' "$CERT" > "$W/a.json"
 run "A  GPA changed 3.45 -> 4.00" "$W/a.json"
 jq '.credentialSubject.name = "Mallory Forger"' "$CERT" > "$W/b.json"
 run "B  Student name replaced" "$W/b.json"
-jq '.proof.proofValue |= (.[0:20] + "A" + .[21:])' "$CERT" > "$W/c.json"
+jq '.proof.proofValue |= (.[0:20] + (if .[20:21] == "A" then "B" else "A" end) + .[21:])' "$CERT" > "$W/c.json"
 run "C  One signature character flipped" "$W/c.json"
 
 # D: attacker key pair that was never registered on the blockchain
@@ -67,4 +67,5 @@ echo; echo "=== PART 3: recovery by consensus ==="
 "$D/08_sync_nodes.sh"
 echo; echo "--- Check: J  Genuine certificate after synchronisation"
 "$D/04_verify_certificate.sh" "$CERT" || PASS=0
-echo; [ "$PASS" = 1 ] && ok "all attacks rejected" || fail "some attack succeeded"
+echo; [ "$PASS" = 1 ] && { ok "all attacks rejected"; exit 0; }
+fail "some attack succeeded"; exit 1
