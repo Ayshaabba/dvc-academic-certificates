@@ -38,3 +38,35 @@ difficulty is low. Educational prototype - not for production use.
 ## Web demonstration
 
 Open `web/index.html` in any browser (no internet needed, the TweetNaCl library is in the same folder). It runs the same blockchain logic in JavaScript and adds a student wallet with selective disclosure and ten verification checks. See Section 4.13 of the report.
+
+## Screenshots
+
+### Web page
+
+| Front page | Genuine certificate |
+|---|---|
+| ![Front page](docs/screenshots/web_front_page.png) | ![Genuine](docs/screenshots/web_genuine.png) |
+
+| Certificate used by the wrong person | Node 1 rejected, nodes 2 and 3 agree |
+|---|---|
+| ![Not genuine](docs/screenshots/web_not_genuine.png) | ![Node 1 rejected](docs/screenshots/web_node1_rejected.png) |
+
+### Main code
+
+**Mining a block**
+![Mining a block](docs/screenshots/code_mine_block.png)
+
+**Checking a transaction**
+![Checking a transaction](docs/screenshots/code_check_transaction.png)
+
+**Validating the blockchain**
+![Validating the blockchain](docs/screenshots/code_validate_chain.png)
+
+**Signing a certificate**
+![Signing a certificate](docs/screenshots/code_sign_certificate.png)
+
+**Verifying a certificate**
+![Verifying a certificate](docs/screenshots/code_verify_certificate.png)
+
+**Tamper test**
+![Tamper test](docs/screenshots/code_tamper_test.png)
