@@ -1,0 +1,212 @@
+
+===== STEP 1: initialise the blockchain =====
+[ OK ] registry authority key : /home/claude/proj/keys/authority.private.pem (mode 600)
+[ OK ] nodes created          : node1 node2 node3
+[ OK ] proof-of-work difficulty: 2 leading zero hex digits
+[ OK ] genesis block hash     : 230ab5250288626a72bc10dfd119175ccd68d5c26c3219b00b17009bbb4addb0
+
+===== STEP 2: create keys, register issuer =====
+[ OK ] private key : /home/claude/proj/keys/fbu.private.pem (mode 600)
+[ OK ] public key  : /home/claude/proj/keys/fbu.public.pem
+[ OK ] issuer DID  : did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[ OK ] REGISTER_ISSUER mined into block #1 (nonce 59)
+[ OK ] block hash  : 00052bf664675e9d403244f289dc58cc0fe846bd414f90239dd98131723dbe55
+
+===== STEP 3: create certificate =====
+[ OK ] certificate created (unsigned): certs/ayse.json
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1"
+  ],
+  "id": "urn:uuid:aa58e7a4-07bc-4ce7-b4a2-bc326a94f1db",
+  "type": [
+    "VerifiableCredential",
+    "AcademicCertificate"
+  ],
+  "issuer": "did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7",
+  "issuanceDate": "2026-12-21T15:06:11Z",
+  "credentialSubject": {
+    "id": "did:dvc:student:83f6ba3eef348b3131f5e34d",
+    "name": "Ayse Yilmaz",
+    "degree": "BSc Computer Engineering",
+    "gpa": "3.45",
+    "university": "Fenerbahce University"
+  }
+}
+
+===== STEP 4: sign and anchor on blockchain =====
+[ OK ] SHA-256 digest : 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[ OK ] signature      : 0JvEc57eYNvrjRbFWQHVznvVMfGsZQGIOBOZJf4C... (88 chars base64)
+[ OK ] signed         : certs/ayse.json
+[ OK ] ISSUE anchored in block #2 (nonce 145)
+[ OK ] block hash     : 00484345498af3ce17a3eff73be595371f912fd02a59973e673464a6b291edca
+
+===== STEP 5: verify certificate =====
+[ OK ] ledger: node1 is a valid chain of 3 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 00484345498a...)
+[ OK ] issuer found on blockchain: did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[INFO] stored digest    : 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[INFO] recomputed digest: 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[ OK ] integrity: content unchanged
+[ OK ] signature: valid
+[ OK ] anchor: digest found on blockchain (issued by did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7)
+[ OK ] revocation: not revoked
+[ OK ] RESULT: certificate is GENUINE
+
+===== STEP 6: tamper tests =====
+=== PART 1: attacks on the certificate ===
+
+--- Attack: A  GPA changed 3.45 -> 4.00
+[ OK ] ledger: node1 is a valid chain of 3 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 00484345498a...)
+[ OK ] issuer found on blockchain: did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[INFO] stored digest    : 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[INFO] recomputed digest: 42fb29e109174eff1473d3b00046a7ebff13b05af58511c3c173fee39d74c199
+[FAIL] integrity: content was MODIFIED
+[FAIL] signature: INVALID
+[FAIL] anchor: blockchain holds a different digest
+[ OK ] revocation: not revoked
+[FAIL] RESULT: certificate is NOT genuine
+>>> attack detected (GOOD)
+
+--- Attack: B  Student name replaced
+[ OK ] ledger: node1 is a valid chain of 3 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 00484345498a...)
+[ OK ] issuer found on blockchain: did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[INFO] stored digest    : 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[INFO] recomputed digest: 541e349b671fc7738fd4c783b48ee2913cc758046a963b8fab5779dbf8c65870
+[FAIL] integrity: content was MODIFIED
+[FAIL] signature: INVALID
+[FAIL] anchor: blockchain holds a different digest
+[ OK ] revocation: not revoked
+[FAIL] RESULT: certificate is NOT genuine
+>>> attack detected (GOOD)
+
+--- Attack: C  One signature character flipped
+[ OK ] ledger: node1 is a valid chain of 3 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 00484345498a...)
+[ OK ] issuer found on blockchain: did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[INFO] stored digest    : 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[INFO] recomputed digest: 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[ OK ] integrity: content unchanged
+[FAIL] signature: INVALID
+[ OK ] anchor: digest found on blockchain (issued by did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7)
+[ OK ] revocation: not revoked
+[FAIL] RESULT: certificate is NOT genuine
+>>> attack detected (GOOD)
+
+--- Attack: D  Re-signed with an attacker key (not on the blockchain)
+[ OK ] ledger: node1 is a valid chain of 3 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 00484345498a...)
+[FAIL] issuer did:dvc:2c1320f484642fae488760e5e73813c7 is not registered on the blockchain
+>>> attack detected (GOOD)
+
+--- Attack: E  Valid signature, but never anchored on the blockchain
+[ OK ] ledger: node1 is a valid chain of 3 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 00484345498a...)
+[ OK ] issuer found on blockchain: did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[INFO] stored digest    : c3437f142e4e7fb302d8b74cf328d1d3ec42af088437a8834440fc0833247910
+[INFO] recomputed digest: c3437f142e4e7fb302d8b74cf328d1d3ec42af088437a8834440fc0833247910
+[ OK ] integrity: content unchanged
+[ OK ] signature: valid
+[FAIL] anchor: certificate is NOT recorded on the blockchain
+[ OK ] revocation: not revoked
+[FAIL] RESULT: certificate is NOT genuine
+>>> attack detected (GOOD)
+
+=== PART 2: attacks on the blockchain ledger (node1) ===
+
+--- Attack: F  Transaction edited inside the last block of node1
+[FAIL] block 2: Merkle root mismatch (transactions modified)
+[FAIL] ledger on node1 is corrupted
+>>> attack detected (GOOD)
+
+--- Attack: G  Block edited AND re-mined (valid hash and proof of work)
+[FAIL] block 2: ISSUE: invalid issuer signature (forged or modified)
+[FAIL] ledger on node1 is corrupted
+>>> attack detected (GOOD)
+
+--- Attack: H  Attacker mines a block that registers its own key
+[FAIL] block 3: REGISTER_ISSUER: no authority approval
+[FAIL] ledger on node1 is corrupted
+>>> attack detected (GOOD)
+
+--- Attack: I  Last block deleted on node1 (valid but shorter chain)
+[ OK ] ledger: node1 is a valid chain of 2 blocks
+[INFO] consensus: 1 of 3 nodes agree with node1 (head 00052bf66467...)
+[FAIL] node1 disagrees with the majority
+>>> attack detected (GOOD)
+
+=== PART 3: recovery by consensus ===
+[ OK ] node1 holds a valid chain of 2 blocks
+[ OK ] node2 holds a valid chain of 3 blocks
+[ OK ] node3 holds a valid chain of 3 blocks
+[INFO] node1 replaced by the longest valid chain from node2
+[ OK ] all nodes agree: 3 of 3
+
+--- Check: J  Genuine certificate after synchronisation
+[ OK ] ledger: node1 is a valid chain of 3 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 00484345498a...)
+[ OK ] issuer found on blockchain: did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[INFO] stored digest    : 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[INFO] recomputed digest: 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[ OK ] integrity: content unchanged
+[ OK ] signature: valid
+[ OK ] anchor: digest found on blockchain (issued by did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7)
+[ OK ] revocation: not revoked
+[ OK ] RESULT: certificate is GENUINE
+
+[ OK ] all attacks rejected
+
+===== STEP 7: revoke certificate =====
+[ OK ] REVOKE for urn:uuid:aa58e7a4-07bc-4ce7-b4a2-bc326a94f1db mined into block #3 (nonce 255)
+[ OK ] ledger: node1 is a valid chain of 4 blocks
+[INFO] consensus: 3 of 3 nodes agree with node1 (head 008c7b8b1fbc...)
+[ OK ] issuer found on blockchain: did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7
+[INFO] stored digest    : 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[INFO] recomputed digest: 22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f
+[ OK ] integrity: content unchanged
+[ OK ] signature: valid
+[ OK ] anchor: digest found on blockchain (issued by did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7)
+[FAIL] revocation: certificate was REVOKED (degree withdrawn by the senate)
+[FAIL] RESULT: certificate is NOT genuine
+
+===== STEP 8: blockchain explorer =====
+[INFO] validating every block of node1 ...
+[ OK ] block 0  hash 230ab5250288626a...  nonce 0  tx 1
+[ OK ] block 1  hash 00052bf664675e9d...  nonce 59  tx 1
+[ OK ] block 2  hash 00484345498af3ce...  nonce 145  tx 1
+[ OK ] block 3  hash 008c7b8b1fbc6fa9...  nonce 255  tx 1
+[INFO] node1: height 4, head 008c7b8b1fbc6fa9...
+[INFO] node2: height 4, head 008c7b8b1fbc6fa9...
+[INFO] node3: height 4, head 008c7b8b1fbc6fa9...
+[ OK ] 3 of 3 nodes agree on the same chain
+
+[INFO] contents of block #2:
+{
+  "index": 2,
+  "timestamp": "2026-12-21T15:06:11Z",
+  "prevHash": "00052bf664675e9d403244f289dc58cc0fe846bd414f90239dd98131723dbe55",
+  "merkleRoot": "9056d7605b9fcb49ee9e8b3c284f41975c553dca8e9b7b07dbcfac6cf8dc8f6d",
+  "nonce": 145,
+  "difficulty": 2,
+  "hash": "00484345498af3ce17a3eff73be595371f912fd02a59973e673464a6b291edca",
+  "transactions": [
+    {
+      "type": "ISSUE",
+      "issuer": "did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7",
+      "certId": "urn:uuid:aa58e7a4-07bc-4ce7-b4a2-bc326a94f1db",
+      "digestSHA256": "22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f",
+      "timestamp": "2026-12-21T15:06:11Z",
+      "sig": "+XpUcsD8q7t2kJR3GdelLDArdsyCxOe5W5sZM8Ebkrfq33YIQNg74ppUttDBaKpU5sUOQi1t4Z8yXJLIWrqWCg=="
+    }
+  ]
+}
+
+===== STEP 9: benchmark (5 runs per difficulty) =====
+difficulty=1  sign+anchor=166 ms  avg nonce attempts=12
+difficulty=2  sign+anchor=842 ms  avg nonce attempts=261
+verify (chain of 9 blocks, 3 nodes): 827 ms
+chain validation alone (9 blocks): 739 ms
+block file: 757 bytes (1 transaction)
+difficulty=3  sign+anchor=9439 ms  avg nonce attempts=3390

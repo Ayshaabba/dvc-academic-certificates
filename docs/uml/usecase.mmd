@@ -1,0 +1,32 @@
+flowchart LR
+  subgraph Actors
+    AU([Registry Authority])
+    A([University / Issuer])
+    S([Student / Holder])
+    V([Employer / Verifier])
+    N([Blockchain nodes])
+  end
+  subgraph "Blockchain DVC System"
+    U0(Initialize blockchain and genesis)
+    U1(Approve issuer registration)
+    U2(Generate keys and DID)
+    U3(Register issuer on blockchain)
+    U4(Create certificate)
+    U5(Sign certificate)
+    U6(Anchor digest on blockchain)
+    U7(Revoke certificate)
+    U8(Share certificate)
+    U9(Check certificate is genuine)
+    U10(Test for modification)
+    U11(Validate chain and consensus)
+    U12(Synchronise nodes)
+  end
+  AU --- U0 & U1
+  A --- U2 & U3 & U4 & U5 & U6 & U7
+  S --- U8
+  V --- U9 & U10
+  N --- U11 & U12
+  U3 -. include .-> U1
+  U6 -. include .-> U5
+  U9 -. include .-> U10
+  U9 -. include .-> U11

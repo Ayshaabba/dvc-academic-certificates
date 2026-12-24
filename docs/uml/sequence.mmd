@@ -1,0 +1,27 @@
+sequenceDiagram
+  actor AU as Authority
+  actor I as Issuer
+  participant N1 as Node 1 (miner)
+  participant N2 as Nodes 2 and 3
+  actor H as Student
+  actor V as Verifier
+  I->>I: generate Ed25519 key pair, DID
+  I->>AU: REGISTER_ISSUER (signed)
+  AU->>N1: approve (authSig) and submit
+  N1->>N1: Merkle root + proof of work
+  N1->>N2: gossip block
+  I->>I: create, canonicalize, hash, sign certificate
+  I->>N1: ISSUE tx (certId, digest)
+  N1->>N1: mine block
+  N1->>N2: gossip block
+  I->>H: signed certificate
+  H->>V: present certificate
+  V->>N2: read chain, validate every block
+  N2-->>V: chain and head hash
+  V->>V: majority agrees? issuer registered?
+  V->>V: digest, signature, anchor, revocation
+  alt all checks pass
+    V-->>H: GENUINE
+  else any check fails
+    V-->>H: NOT GENUINE
+  end

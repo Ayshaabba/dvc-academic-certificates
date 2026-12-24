@@ -1,0 +1,14 @@
+name: demo
+on: [push, pull_request]
+jobs:
+  run-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the blockchain certificate life cycle
+        run: ./run_demo.sh | tee demo_output.txt
+      - name: Check results
+        run: |
+          grep -q "RESULT: certificate is GENUINE" demo_output.txt
+          grep -q "all attacks rejected" demo_output.txt
+          ! grep -q "ATTACK SUCCEEDED" demo_output.txt

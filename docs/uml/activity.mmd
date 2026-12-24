@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph row1[Stage 1 - Ledger]
+    direction LR
+    S([Start]) --> A[Receive certificate] --> B{Chain valid?} -->|yes| C{Majority of nodes agree?} -->|yes| D{Issuer registered on chain?}
+    B -->|no| R1([REJECT])
+    C -->|no| R2([REJECT])
+    D -->|no| R3([REJECT])
+  end
+  subgraph row2[Stage 2 - Certificate]
+    direction LR
+    E{DID matches key hash?} -->|yes| F{Digest equal?} -->|yes| G{Signature valid?} -->|yes| H{Anchored on chain?} -->|yes| I{Revoked?} -->|no| OK([GENUINE])
+    E -->|no| R4([REJECT])
+    F -->|no| R5([REJECT])
+    G -->|no| R6([REJECT])
+    H -->|no| R7([REJECT])
+    I -->|yes| R8([REJECT])
+  end
+  D -->|yes| E

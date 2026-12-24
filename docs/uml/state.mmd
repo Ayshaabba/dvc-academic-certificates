@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> Created: create
+  Created --> Signed: sign
+  Signed --> Anchored: ISSUE block mined
+  Anchored --> Presented: holder shares
+  Presented --> Genuine: verify OK
+  Presented --> Rejected: verify fails
+  Anchored --> Revoked: REVOKE block mined
+  Revoked --> Rejected: verify fails
+  Signed --> Tampered: content altered
+  Anchored --> Tampered: content altered
+  Tampered --> Rejected: verify fails
+  Genuine --> [*]
+  Rejected --> [*]

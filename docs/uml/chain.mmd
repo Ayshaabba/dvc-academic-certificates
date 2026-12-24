@@ -1,0 +1,6 @@
+flowchart LR
+  B0["Block 0 - genesis<br/>prevHash 000...0<br/>tx: GENESIS<br/>authority public key"]
+  B1["Block 1<br/>prevHash = hash 0<br/>tx: REGISTER_ISSUER<br/>nonce, Merkle root, hash 1"]
+  B2["Block 2<br/>prevHash = hash 1<br/>tx: ISSUE<br/>nonce, Merkle root, hash 2"]
+  B3["Block 3<br/>prevHash = hash 2<br/>tx: REVOKE<br/>nonce, Merkle root, hash 3"]
+  B0 --> B1 --> B2 --> B3

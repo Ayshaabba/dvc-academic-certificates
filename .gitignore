@@ -1,0 +1,8 @@
+# NEVER commit private keys or generated artefacts
+keys/
+certs/
+nodes/
+scripts_old/
+*.pem
+*.sig
+*.tmp

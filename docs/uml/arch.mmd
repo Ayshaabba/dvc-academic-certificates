@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph Auth[Registry authority]
+    AK[(Authority key)]
+  end
+  subgraph Iss[Issuer - University]
+    K[(Issuer private key)]
+    C[create + sign certificate]
+  end
+  subgraph Net[Blockchain network - 3 nodes]
+    N1[Node 1<br/>miner]
+    N2[Node 2]
+    N3[Node 3]
+    N1 <-->|gossip blocks| N2
+    N2 <-->|gossip blocks| N3
+    N1 <-->|gossip blocks| N3
+  end
+  subgraph Hold[Holder]
+    W[(Signed certificate JSON)]
+  end
+  subgraph Ver[Verifier - Employer]
+    V[verify certificate]
+  end
+  AK -->|approves REGISTER_ISSUER| N1
+  K --> C
+  C -->|ISSUE / REVOKE tx| N1
+  C --> W
+  W -->|present| V
+  N2 -->|read chain, check consensus| V

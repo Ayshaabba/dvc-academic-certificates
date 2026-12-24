@@ -1,0 +1,10 @@
+flowchart TD
+  A([New signed transaction]) --> B[Compute transaction ids<br/>SHA-256 of each tx]
+  B --> C[Build Merkle root]
+  C --> D[nonce = 0]
+  D --> E["h = SHA-256(index, time, prevHash,<br/>Merkle root, nonce, difficulty)"]
+  E --> F{h starts with<br/>D zeros?}
+  F -- no --> G[nonce = nonce + 1] --> E
+  F -- yes --> H[Write block file on miner node]
+  H --> I[Gossip block to peer nodes]
+  I --> J([Block added])

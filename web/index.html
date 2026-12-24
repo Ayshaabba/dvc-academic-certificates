@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<title>Certificate chain demo</title>
+<meta name="claude:search" content="Interactive browser demo of a decentralized academic certificate verification system. Create a university key, issue and sign a certificate, anchor it on a three-node proof-of-work blockchain, verify it, then try tampering attacks and revocation. Also called a verifiable credential or blockchain diploma verifier simulation.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky title band, then two columns (steps left, network + results right); one column on phones.
+   Palette: slate paper, verdigris accent, amber for warnings, brick for rejects. */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --panel2:#eaeef2; --fg:#16212b; --muted:#5a6a78; --line:#d5dde4;
+  --accent:#0b7a6e; --accent-fg:#ffffff; --accent-soft:#d9efeb;
+  --ok:#157a3d; --ok-soft:#dcf1e3; --bad:#b3261e; --bad-soft:#f8dedb; --warn:#8a5a00; --warn-soft:#f8ecd0;
+  --code:#101b25; --code-fg:#cfe3ee;
+  --font-d:"Space Grotesk",system-ui,sans-serif; --font-b:"Inter",system-ui,sans-serif;
+  --font-m:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e151b; --panel:#16202a; --panel2:#1d2933; --fg:#e6edf2; --muted:#93a4b2; --line:#2b3a46;
+  --accent:#3cc4b1; --accent-fg:#06201c; --accent-soft:#12332f;
+  --ok:#5fd18a; --ok-soft:#14301f; --bad:#ff8a80; --bad-soft:#3a1a18; --warn:#f0be5a; --warn-soft:#352a10;
+  --code:#0a1016; --code-fg:#cfe3ee; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e151b; --panel:#16202a; --panel2:#1d2933; --fg:#e6edf2; --muted:#93a4b2; --line:#2b3a46;
+  --accent:#3cc4b1; --accent-fg:#06201c; --accent-soft:#12332f;
+  --ok:#5fd18a; --ok-soft:#14301f; --bad:#ff8a80; --bad-soft:#3a1a18; --warn:#f0be5a; --warn-soft:#352a10;
+  --code:#0a1016; --code-fg:#cfe3ee; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-b);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+*{box-sizing:border-box}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-d);margin:0;text-wrap:balance}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.15}
+h2{font-size:1.05rem}
+.top{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.top p{margin:0;color:var(--muted);max-width:70ch}
+.note{background:var(--warn-soft);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;margin-top:6px;max-width:80ch}
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{display:flex;gap:8px;align-items:center}
+.n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:700}
+.hint{margin:0;color:var(--muted);font-size:13px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+input[type=text]{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);min-width:0}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.f2 input{width:100%}
+button{font:inherit;font-size:14px;font-weight:600;padding:8px 12px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.att{border-color:var(--bad);color:var(--bad);background:transparent}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.range{display:flex;align-items:center;gap:10px;font-size:13px}
+.range input{flex:1;min-width:0}
+pre{margin:0;background:var(--code);color:var(--code-fg);font-family:var(--font-m);font-size:12px;line-height:1.5;padding:10px 12px;border-radius:8px;overflow-x:auto;max-height:300px}
+.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:620px){.nodes{grid-template-columns:minmax(0,1fr)}}
+.node{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--bg);min-width:0}
+.node.bad{border-color:var(--bad);background:var(--bad-soft)}
+.nh{display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:var(--font-d);font-weight:700;font-size:14px}
+.pill{font:600 11px var(--font-b);padding:2px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok);white-space:nowrap}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.why{font-size:12px;color:var(--bad)}
+.blk{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 8px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.blk b{font-family:var(--font-d)}
+.blk code,.mono{font-family:var(--font-m);font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.link{height:10px;border-left:2px dashed var(--line);margin-left:14px}
+.empty{color:var(--muted);font-size:13px;padding:6px 0}
+.banner{border-radius:8px;padding:12px 14px;font-family:var(--font-d);font-weight:700;font-size:1.15rem}
+.banner.ok{background:var(--ok-soft);color:var(--ok)}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}
+.banner small{display:block;font:400 13px var(--font-b);color:var(--fg);margin-top:2px}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.checks li{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.checks .ic{font-weight:700;width:46px;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.checks .pass .ic{color:var(--ok)} .checks .fail .ic{color:var(--bad)} .checks .skip .ic{color:var(--muted)}
+.checks .d{color:var(--muted);font-size:12px;grid-column:2;overflow-wrap:anywhere}
+.log{max-height:170px;overflow:auto;font-family:var(--font-m);font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.status{font-size:13px;color:var(--muted);min-height:20px}
+.pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+@media(max-width:700px){.pillars{grid-template-columns:minmax(0,1fr)}}
+.pillars div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.pillars b{font-family:var(--font-d);color:var(--accent);font-size:14px}
+.pillars span{color:var(--muted)}
+.ck{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 9px;background:var(--bg)}
+@media(prefers-reduced-motion:no-preference){.banner{animation:pop .25s ease-out}@keyframes pop{from{transform:translateY(4px);opacity:.4}}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Certificate chain demo</h1>
+    <p>A decentralized verifiable-credential system for academic certificates. The university signs a certificate, the student keeps it in their own wallet, and only a fingerprint goes on a proof-of-work blockchain held by three nodes. Anyone can verify it without asking the university.</p>
+    <div class="note">This is a browser simulation of the Bash prototype from the report. The three nodes are copies kept in this page, not separate computers. All data is sample data and disappears when you reload.</div>
+    <div class="pillars">
+      <div><b>Blockchain</b><span>Hash-linked blocks with proof of work and a Merkle root. Records: register issuer, issue, revoke.</span></div>
+      <div><b>Decentralization</b><span>Three nodes keep their own copy. A verifier needs 2 of 3 to agree. No single server decides.</span></div>
+      <div><b>Self-sovereignty</b><span>The student holds the key and the certificate, chooses which fields to reveal, and proves control with a fresh signature.</span></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <h2><span class="n">1</span>Start the network</h2>
+        <p class="hint">Creates the registry authority key, the genesis block on all three nodes, the university's Ed25519 key and the student's wallet key. The university is registered on-chain in block #1.</p>
+        <div class="row"><button class="pri" id="bInit">Create network and university key</button></div>
+        <div class="mono" id="dids"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">2</span>Create a certificate</h2>
+        <div class="f2">
+          <label>Student name<input type="text" id="fName" value="Sample Student"></label>
+          <label>Student number<input type="text" id="fNo" value="2203-00001"></label>
+          <label>Degree<input type="text" id="fDeg" value="B.Sc. Computer Engineering"></label>
+          <label>GPA<input type="text" id="fGpa" value="3.42"></label>
+        </div>
+        <div class="row"><button class="pri" id="bSign" disabled>Create and sign</button></div>
+        <p class="hint">Each field is turned into a salted hash. The university signs the hashes and the student's DID. The plain values go to the student's wallet only.</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">3</span>Anchor on the blockchain</h2>
+        <p class="hint">Only the SHA-256 digest goes on-chain, never the personal data. Higher difficulty means more mining work.</p>
+        <div class="range"><span>Difficulty</span><input type="range" id="diff" min="1" max="3" value="2"><b id="diffV">2</b></div>
+        <div class="row"><button class="pri" id="bAnchor" disabled>Mine block and share with nodes</button></div>
+        <div class="status" id="mineStatus"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">4</span>Share, verify and attack</h2>
+        <p class="hint">The student chooses what to reveal to this verifier.</p>
+        <div class="row" id="sdRow">
+          <label class="ck"><input type="checkbox" class="sd" value="name" checked> Name</label>
+          <label class="ck"><input type="checkbox" class="sd" value="degree" checked> Degree</label>
+          <label class="ck"><input type="checkbox" class="sd" value="gpa"> GPA</label>
+          <label class="ck"><input type="checkbox" class="sd" value="studentNo"> Student no.</label>
+        </div>
+        <div class="row"><button class="pri" id="bVerify" disabled>Present and verify</button></div>
+        <p class="hint">Try an attack. Each one applies the change and verifies straight away.</p>
+        <div class="row">
+          <button class="att" data-a="gpa" disabled>Lie about GPA</button>
+          <button class="att" data-a="name" disabled>Lie about name</button>
+          <button class="att" data-a="stolen" disabled>Use someone’s certificate</button>
+          <button class="att" data-a="replay" disabled>Replay old presentation</button>
+          <button class="att" data-a="sig" disabled>Damage signature</button>
+          <button class="att" data-a="fake" disabled>Fake university</button>
+          <button class="att" data-a="block" disabled>Edit block on node 1</button>
+          <button class="att" data-a="trunc" disabled>Cut node 1 short</button>
+        </div>
+        <div class="row">
+          <button id="bRestore" disabled>Honest presentation</button>
+          <button id="bSync" disabled>Sync nodes</button>
+          <button class="att" id="bRevoke" disabled>Revoke certificate</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-live="polite">
+        <h2>Verification result</h2>
+        <div id="result"><div class="empty">Complete steps 1 to 3, then press Verify certificate.</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Blockchain nodes</h2>
+        <p class="hint">Each node keeps its own copy and checks every block's hash, link, work, Merkle root and signatures. Verification needs at least 2 of 3 nodes to agree.</p>
+        <div class="nodes" id="nodes"><div class="empty">No network yet.</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Student wallet (private)</h2>
+        <pre id="walletView">Empty. Complete step 2.</pre>
+      </section>
+
+      <section class="card">
+        <h2>Presentation sent to the verifier</h2>
+        <pre id="certView">No certificate yet.</pre>
+      </section>
+
+      <section class="card">
+        <h2>Activity</h2>
+        <div class="log" id="log"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="nacl-fast.min.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const enc=new TextEncoder();
+const hex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+const sha=async s=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)));
+const b64=u=>btoa(String.fromCharCode.apply(null,Array.from(u)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const canon=o=>Array.isArray(o)?'['+o.map(canon).join(',')+']':(o&&typeof o==='object')?'{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+canon(o[k])).join(',')+'}':JSON.stringify(o);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const sign=(sk,o)=>b64(nacl.sign.detached(enc.encode(canon(o)),sk));
+const vsig=(pk,o,s)=>{try{return nacl.sign.detached.verify(enc.encode(canon(o)),unb64(s),unb64(pk))}catch(e){return false}};
+const didOf=async pub=>'did:dvc:'+(await sha(b64(pub))).slice(0,32);
+const short=(h,n)=>h.slice(0,n||10)+'…';
+const ZERO='0'.repeat(64);
+const FIELDS=['name','studentNo','degree','gpa'];
+const bodyOf=c=>{const x=clone(c);delete x.proof;return x};
+
+const S={auth:null,iss:null,holder:null,wallet:null,pres:null,prev:null,nodes:[[],[],[]],cert:null,shown:null,busy:false,anchored:false};
+
+function log(m){const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+'  '+m;const l=$('log');l.prepend(d)}
+
+/* ---------- chain primitives ---------- */
+const blockHash=b=>sha([b.index,b.timestamp,b.prevHash,b.merkleRoot,b.nonce,b.difficulty].join('|'));
+async function merkle(ids){
+  if(!ids.length) return ZERO;
+  let lv=ids.slice();
+  while(lv.length>1){
+    const nx=[];
+    for(let i=0;i<lv.length;i+=2){
+      nx.push(await sha(lv[i]+(lv[i+1]||lv[i])));
+    }
+    lv=nx;
+  }
+  return lv[0];
+}
+const txId=t=>sha(canon({type:t.type,payload:t.payload,sig:t.sig||null,authSig:t.authSig||null}));
+async function mkTx(type,payload,sk,authSk){
+  const t={type,payload,sig:sk?sign(sk,payload):null};
+  if(authSk) t.authSig=sign(authSk,payload);
+  t.id=await txId(t);return t;
+}
+async function mine(prev,txs,diff,onProg){
+  const index=prev.index+1, timestamp=new Date().toISOString();
+  const merkleRoot=await merkle(txs.map(t=>t.id));
+  const t0=performance.now();
+  for(let nonce=0;;nonce++){
+    const b={index,timestamp,prevHash:prev.hash,merkleRoot,nonce,difficulty:diff,txs};
+    const h=await blockHash(b);
+    if(h.startsWith('0'.repeat(diff))){
+      b.hash=h; b.attempts=nonce+1; b.ms=Math.round(performance.now()-t0);
+      return b;
+    }
+    if(nonce%300===299){
+      onProg&&onProg(nonce);
+      await new Promise(r=>setTimeout(r));
+    }
+  }
+}
+async function validate(ch){
+  const bad=r=>({ok:false,reason:r});
+  if(!ch.length) return bad('empty chain');
+  const g=ch[0];
+  if(g.index!==0||!g.txs[0]||g.txs[0].type!=='GENESIS') return bad('missing genesis block');
+  const authPub=g.txs[0].payload.authorityPub, issuers={};
+  for(let i=0;i<ch.length;i++){
+    const b=ch[i], at='block #'+i+': ';
+    if(await blockHash(b)!==b.hash) return bad(at+'hash does not match its header');
+    if(i>0){
+      if(b.index!==i||b.prevHash!==ch[i-1].hash) return bad(at+'broken link');
+      if(b.difficulty<1||!b.hash.startsWith('0'.repeat(b.difficulty)))
+        return bad(at+'proof of work missing');
+    }
+    for(const t of b.txs){
+      if(await txId(t)!==t.id) return bad(at+'a transaction was altered');
+    }
+    if(await merkle(b.txs.map(t=>t.id))!==b.merkleRoot)
+      return bad(at+'transactions do not match the Merkle root');
+    for(const t of b.txs){
+      if(t.type==='REGISTER_ISSUER'){
+        if(!vsig(t.payload.pub,t.payload,t.sig)||!vsig(authPub,t.payload,t.authSig))
+          return bad(at+'issuer registration signature invalid');
+        issuers[t.payload.did]=t.payload.pub;
+      }else if(t.type==='ISSUE'||t.type==='REVOKE'){
+        const pk=issuers[t.payload.issuer];
+        if(!pk||!vsig(pk,t.payload,t.sig))
+          return bad(at+t.type+' not signed by a registered issuer');
+      }
+    }
+  }
+  return {ok:true,reason:''};
+}
+async function assess(){
+  const st=[];
+  for(const ch of S.nodes){const v=await validate(ch);st.push({ok:v.ok,reason:v.reason,head:ch.length?ch[ch.length-1].hash:'',height:ch.length-1})}
+  const groups={};
+  st.forEach((s,i)=>{if(s.ok){(groups[s.head]=groups[s.head]||[]).push(i)}});
+  let best=null;
+  Object.keys(groups).forEach(h=>{const g=groups[h];if(!best||g.length>best.idx.length||(g.length===best.idx.length&&S.nodes[g[0]].length>S.nodes[best.idx[0]].length)) best={head:h,idx:g}});
+  return {st,best,chain:best?S.nodes[best.idx[0]]:null,agree:best?best.idx.length:0};
+}
+
+/* ---------- rendering ---------- */
+async function renderNodes(){
+  const box=$('nodes');
+  if(!S.nodes[0].length){box.innerHTML='<div class="empty">No network yet.</div>';return}
+  const a=await assess();
+  box.innerHTML='';
+  S.nodes.forEach((ch,i)=>{
+    const s=a.st[i];const n=document.createElement('div');n.className='node'+(s.ok?'':' bad');
+    const behind=s.ok&&a.best&&s.head!==a.best.head;
+    const h=document.createElement('div');h.className='nh';
+    h.innerHTML='<span>Node '+(i+1)+(i===0?' (miner)':'')+'</span><span class="pill '+(s.ok?(behind?'warn':''):'bad')+'">'+(s.ok?(behind?'behind':'valid'):'rejected')+'</span>';
+    n.appendChild(h);
+    if(!s.ok){const w=document.createElement('div');w.className='why';w.textContent=s.reason;n.appendChild(w)}
+    ch.forEach((b,k)=>{
+      if(k>0){const l=document.createElement('div');l.className='link';n.appendChild(l)}
+      const d=document.createElement('div');d.className='blk';
+      const types=b.txs.map(t=>t.type).join(', ');
+      d.innerHTML='<b>#'+b.index+'</b><span></span><code></code>';
+      d.children[1].textContent=types;
+      d.children[2].textContent='hash '+short(b.hash,12)+(b.index?'  nonce '+b.nonce:'');
+      n.appendChild(d);
+    });
+    box.appendChild(n);
+  });
+}
+function renderCert(){
+  $('certView').textContent=S.pres?JSON.stringify(S.pres,null,2):(S.cert?JSON.stringify(S.cert,null,2):'No certificate yet.');
+}
+function renderWallet(){
+  const w=S.wallet;
+  $('walletView').textContent=w?JSON.stringify({holder:S.holder.did,note:'Stays on the student\u2019s device. The chain never sees these values.',claims:w},null,2):'Empty. Complete step 2.';
+}
+function setBtns(){
+  const inited=S.nodes[0].length>0,signed=!!S.cert;
+  $('bInit').disabled=S.busy||inited;
+  $('bSign').disabled=S.busy||!inited;
+  $('bAnchor').disabled=S.busy||!signed||S.anchored;
+  $('bVerify').disabled=S.busy||!S.anchored;
+  document.querySelectorAll('[data-a]').forEach(b=>b.disabled=S.busy||!S.anchored);
+  $('bRestore').disabled=S.busy||!S.anchored;
+  $('bSync').disabled=S.busy||!S.anchored;
+  $('bRevoke').disabled=S.busy||!S.anchored;
+}
+async function busy(fn){S.busy=true;setBtns();try{await fn()}finally{S.busy=false;setBtns();await renderNodes()}}
+
+/* ---------- steps ---------- */
+$('diff').addEventListener('input',e=>{$('diffV').textContent=e.target.value});
+
+$('bInit').onclick=()=>busy(async()=>{
+  S.auth=nacl.sign.keyPair();S.iss=nacl.sign.keyPair();S.holder=nacl.sign.keyPair();
+  S.auth.did=await didOf(S.auth.publicKey);S.iss.did=await didOf(S.iss.publicKey);S.holder.did=await didOf(S.holder.publicKey);
+  const gtx=await mkTx('GENESIS',{authority:S.auth.did,authorityPub:b64(S.auth.publicKey),note:'Registry authority founds the chain'},null,null);
+  const gb={index:0,timestamp:new Date().toISOString(),prevHash:ZERO,merkleRoot:await merkle([gtx.id]),nonce:0,difficulty:0,txs:[gtx]};
+  gb.hash=await blockHash(gb);
+  const rtx=await mkTx('REGISTER_ISSUER',{did:S.iss.did,pub:b64(S.iss.publicKey),name:'Demo University'},S.iss.secretKey,S.auth.secretKey);
+  const b1=await mine(gb,[rtx],1);
+  S.nodes=[0,1,2].map(()=>clone([gb,b1]));
+  $('dids').textContent='Authority  '+S.auth.did+'\nUniversity '+S.iss.did+'\nStudent    '+S.holder.did;
+  $('dids').style.whiteSpace='pre-wrap';
+  log('Genesis block created on 3 nodes; university registered in block #1; student key created in the wallet (never sent anywhere).');
+});
+
+$('bSign').onclick=()=>busy(async()=>{
+  const now=new Date().toISOString();
+  const vals={name:$('fName').value,studentNo:$('fNo').value,degree:$('fDeg').value,gpa:$('fGpa').value};
+  S.wallet={};const claims={};
+  for(const k of FIELDS){const salt=b64(nacl.randomBytes(12));S.wallet[k]={value:vals[k],salt};claims[k]=await sha(salt+'|'+k+'|'+vals[k])}
+  const c={'@context':['https://www.w3.org/ns/credentials/v2'],id:'urn:uuid:'+crypto.randomUUID(),
+    type:['VerifiableCredential','AcademicCertificate'],issuer:S.iss.did,issuanceDate:now,
+    credentialSubject:{id:S.holder.did,claims}};
+  c.proof={type:'Ed25519Signature2020',created:now,verificationMethod:S.iss.did+'#key-1',publicKey:b64(S.iss.publicKey),signature:sign(S.iss.secretKey,c)};
+  S.cert=c;S.pres=null;S.anchored=false;
+  renderWallet();renderCert();
+  $('result').innerHTML='<div class="empty">Certificate signed and handed to the student\u2019s wallet. Anchor it in step 3.</div>';
+  log('Certificate '+short(c.id.slice(9),8)+' signed by the university and stored in the student wallet.');
+});
+
+$('bAnchor').onclick=()=>busy(async()=>{
+  const diff=+$('diff').value;const a=await assess();
+  if(!a.chain){log('No valid chain to extend.');return}
+  const prev=a.chain[a.chain.length-1];
+  const digest=await sha(canon(bodyOf(S.cert)));
+  const tx=await mkTx('ISSUE',{certId:S.cert.id,digest,issuer:S.iss.did},S.iss.secretKey);
+  $('mineStatus').textContent='Mining\u2026';
+  const b=await mine(prev,[tx],diff,n=>{$('mineStatus').textContent='Mining\u2026 '+n+' attempts'});
+  S.nodes=[0,1,2].map(()=>clone(a.chain.concat([b])));
+  S.anchored=true;
+  $('mineStatus').textContent='Block #'+b.index+' mined in '+b.ms+' ms after '+b.attempts+' attempts (difficulty '+diff+'). Shared with all nodes.';
+  log('ISSUE anchored in block #'+b.index+', digest '+short(digest,12)+'. No personal data on-chain.');
+  await run();
+});
+
+/* ---------- verification of a presentation ---------- */
+async function verify(p,vch){
+  const res=$('result');
+  const checks=[];const add=(label,status,detail)=>checks.push({label,status,detail});
+  const a=await assess();
+  const rej=a.st.map((s,i)=>s.ok?null:'Node '+(i+1)+' rejected ('+s.reason+')').filter(Boolean);
+  const chainOk=a.agree>=2;
+  add('Blockchain valid, majority of nodes agree',chainOk?'pass':'fail',
+    chainOk?a.agree+' of 3 nodes agree on head block #'+(a.chain.length-1)+'.'+(rej.length?' '+rej.join('; ')+'.':''):'Fewer than 2 nodes agree on a valid chain.'+(rej.length?' '+rej.join('; ')+'.':''));
+  const c=p.cert;
+  const hasProof=!!(c&&c.proof&&c.issuer&&c.id&&c.credentialSubject&&c.credentialSubject.claims);
+  add('Certificate has the required fields',hasProof?'pass':'fail',hasProof?'Issuer, id, holder DID, claim commitments and proof present.':'Missing issuer, id, holder or proof.');
+  let didOk=false;
+  if(hasProof){try{didOk=(await didOf(unb64(c.proof.publicKey)))===c.issuer}catch(e){}}
+  add('Issuer DID matches the public key in the proof',didOk?'pass':'fail',didOk?c.issuer:'The DID is not derived from this public key.');
+  let sigOk=false;
+  if(hasProof) sigOk=vsig(c.proof.publicKey,bodyOf(c),c.proof.signature);
+  add('Issuer\u2019s Ed25519 signature is valid',sigOk?'pass':'fail',sigOk?'Signature matches the certificate content.':'Signature does not match. The certificate was changed or the signature is damaged.');
+  let reg=false,issued=false,revoked=false,digest='';
+  if(chainOk&&hasProof){
+    const txs=[].concat.apply([],a.chain.map(b=>b.txs));
+    reg=txs.some(t=>t.type==='REGISTER_ISSUER'&&t.payload.did===c.issuer&&t.payload.pub===c.proof.publicKey);
+    digest=await sha(canon(bodyOf(c)));
+    issued=txs.some(t=>t.type==='ISSUE'&&t.payload.certId===c.id&&t.payload.digest===digest);
+    revoked=txs.some(t=>t.type==='REVOKE'&&t.payload.certId===c.id&&t.payload.issuer===c.issuer);
+  }
+  add('Issuer is registered on the chain',chainOk?(reg?'pass':'fail'):'skip',reg?'Registered by the authority.':'This issuer is not in the registry.');
+  add('Certificate digest is anchored on the chain',chainOk?(issued?'pass':'fail'):'skip',issued?'SHA-256 '+short(digest,16):'No ISSUE record matches this content ('+(digest?short(digest,12):'n/a')+').');
+  add('Certificate is not revoked',chainOk?(revoked?'fail':'pass'):'skip',revoked?'The issuer revoked it on-chain.':'No REVOKE record found.');
+  let bind=false;
+  if(hasProof){try{bind=(await didOf(unb64(p.holderPub)))===c.credentialSubject.id}catch(e){}}
+  add('Presenter holds the key named in the certificate',bind?'pass':'fail',bind?'Holder '+c.credentialSubject.id:'The presenter\u2019s key is not the holder this certificate was issued to.');
+  const hsig=hasProof&&vsig(p.holderPub,{certId:c.id,challenge:vch,disclosed:p.disclosed},p.holderSig);
+  add('Holder signed this verifier\u2019s fresh challenge',hsig?'pass':'fail',hsig?'Challenge '+short(vch,8)+' signed just now.':'No valid holder signature over this verifier\u2019s challenge. Replay or forgery.');
+  let dOk=true,bad=[];const shown=Object.keys(p.disclosed||{}),hidden=FIELDS.filter(k=>shown.indexOf(k)<0);
+  if(hasProof){for(const k of shown){const d=p.disclosed[k];if(!d||await sha(d.salt+'|'+k+'|'+d.value)!==c.credentialSubject.claims[k]){dOk=false;bad.push(k)}}}else dOk=false;
+  add('Revealed fields match the signed commitments',dOk?'pass':'fail',dOk?(shown.length?'Revealed: '+shown.map(k=>k+' = '+p.disclosed[k].value).join(', ')+'.':'Nothing revealed.')+(hidden.length?' Kept private: '+hidden.join(', ')+'.':''):'Field value does not match its commitment: '+bad.join(', ')+'.');
+  const ok=checks.every(x=>x.status==='pass');
+  const failed=checks.filter(x=>x.status==='fail').length;
+  res.innerHTML='';
+  const bn=document.createElement('div');bn.className='banner '+(ok?'ok':'bad');
+  bn.innerHTML=(ok?'GENUINE':'NOT GENUINE')+'<small>'+(ok?'All '+checks.length+' checks passed.':failed+' check'+(failed>1?'s':'')+' failed.')+'</small>';
+  res.appendChild(bn);
+  const ul=document.createElement('ul');ul.className='checks';
+  checks.forEach(x=>{
+    const li=document.createElement('li');li.className=x.status;
+    li.innerHTML='<span class="ic">'+(x.status==='pass'?'Pass':x.status==='fail'?'Fail':'Skip')+'</span><span></span><span class="d"></span>';
+    li.children[1].textContent=x.label;li.children[2].textContent=x.detail;ul.appendChild(li);
+  });
+  res.appendChild(ul);
+  log('Verification: '+(ok?'GENUINE':'NOT GENUINE'));
+  return ok;
+}
+async function run(mut){
+  const challenge=b64(nacl.randomBytes(12));
+  const disclosed={};
+  document.querySelectorAll('.sd:checked').forEach(cb=>{
+    disclosed[cb.value]=clone(S.wallet[cb.value]);
+  });
+  const p={cert:clone(S.cert), holderPub:b64(S.holder.publicKey), disclosed, challenge};
+  p.holderSig=sign(S.holder.secretKey,{certId:S.cert.id,challenge,disclosed});
+  const honest=clone(p);
+  let vch=challenge, keep=false;
+  if(mut){ const r=await mut(p,challenge); if(r&&r.keep) keep=true; }
+  if(!keep) S.prev=honest;
+  S.pres=p; renderCert();
+  return verify(p,vch);
+}
+$('bVerify').onclick=()=>busy(()=>run());
+
+/* ---------- attacks ---------- */
+const attacks={
+  gpa:async p=>{p.disclosed.gpa={value:'3.99',salt:S.wallet.gpa.salt};p.holderSig=sign(S.holder.secretKey,{certId:p.cert.id,challenge:p.challenge,disclosed:p.disclosed});log('Attack: holder claims GPA 3.99 instead of the signed value.')},
+  name:async p=>{p.disclosed.name={value:'Someone Else',salt:S.wallet.name.salt};p.holderSig=sign(S.holder.secretKey,{certId:p.cert.id,challenge:p.challenge,disclosed:p.disclosed});log('Attack: holder claims a different name.')},
+  sig:async p=>{const s=p.cert.proof.signature;p.cert.proof.signature=(s[0]==='A'?'B':'A')+s.slice(1);log('Attack: university signature damaged.')},
+  fake:async p=>{
+    const r=nacl.sign.keyPair();const c=clone(p.cert);delete c.proof;
+    c.issuer=await didOf(r.publicKey);
+    c.proof={type:'Ed25519Signature2020',created:new Date().toISOString(),verificationMethod:c.issuer+'#key-1',publicKey:b64(r.publicKey),signature:sign(r.secretKey,c)};
+    p.cert=c;p.holderSig=sign(S.holder.secretKey,{certId:c.id,challenge:p.challenge,disclosed:p.disclosed});
+    log('Attack: certificate re-signed by an unregistered key.');
+  },
+  stolen:async p=>{
+    const r=nacl.sign.keyPair();p.holderPub=b64(r.publicKey);
+    p.holderSig=sign(r.secretKey,{certId:p.cert.id,challenge:p.challenge,disclosed:p.disclosed});
+    log('Attack: someone else presents the student\u2019s certificate with their own key.');
+  },
+  replay:async p=>{
+    if(!S.prev){log('Nothing to replay yet.');return}
+    Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,clone(S.prev));
+    log('Attack: an old presentation is sent again (old challenge).');return{keep:true};
+  },
+  block:async()=>{
+    const ch=S.nodes[0];const b=ch[ch.length-1];const t=b.txs.find(x=>x.type==='ISSUE')||b.txs[0];
+    if(t.payload.digest) t.payload.digest='f'.repeat(64);else t.payload.note='edited';
+    log('Attack: a transaction inside node 1\u2019s last block was edited.');
+  },
+  trunc:async()=>{if(S.nodes[0].length>2){S.nodes[0].pop();log('Attack: node 1 lost its last block.')}else log('Node 1 has no block to lose yet.')}
+};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>busy(()=>run(attacks[b.dataset.a])));
+
+$('bRestore').onclick=()=>busy(async()=>{log('Fresh honest presentation built.');await run()});
+
+$('bSync').onclick=()=>busy(async()=>{
+  const a=await assess();
+  if(!a.chain){log('No valid chain to copy.');return}
+  let longest=a.chain;
+  for(let i=0;i<3;i++){if(a.st[i].ok&&S.nodes[i].length>longest.length) longest=S.nodes[i]}
+  S.nodes=[0,1,2].map(()=>clone(longest));
+  log('Nodes synced to the longest valid chain (height '+(longest.length-1)+').');
+  await run();
+});
+$('bRevoke').onclick=()=>busy(async()=>{
+  const a=await assess();if(!a.chain)return;
+  const prev=a.chain[a.chain.length-1];
+  const tx=await mkTx('REVOKE',{certId:S.cert.id,issuer:S.iss.did,reason:'Revoked by issuer'},S.iss.secretKey);
+  $('mineStatus').textContent='Mining revocation…';
+  const b=await mine(prev,[tx],+$('diff').value);
+  S.nodes=[0,1,2].map(()=>clone(a.chain.concat([b])));
+  $('mineStatus').textContent='Revocation mined in block #'+b.index+'.';
+  log('REVOKE anchored in block #'+b.index);
+  await run();
+});
+
+setBtns();renderNodes();
+})();
+</script>
+
+</body>
+</html>

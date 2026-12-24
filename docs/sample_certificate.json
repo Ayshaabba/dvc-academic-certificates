@@ -1,0 +1,27 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1"
+  ],
+  "id": "urn:uuid:aa58e7a4-07bc-4ce7-b4a2-bc326a94f1db",
+  "type": [
+    "VerifiableCredential",
+    "AcademicCertificate"
+  ],
+  "issuer": "did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7",
+  "issuanceDate": "2026-12-21T15:06:11Z",
+  "credentialSubject": {
+    "id": "did:dvc:student:83f6ba3eef348b3131f5e34d",
+    "name": "Ayse Yilmaz",
+    "degree": "BSc Computer Engineering",
+    "gpa": "3.45",
+    "university": "Fenerbahce University"
+  },
+  "proof": {
+    "type": "DvcEd25519Signature",
+    "created": "2026-12-21T15:06:11Z",
+    "verificationMethod": "did:dvc:384a5cf3057fa6c8e50a46f4d9f335a7#key-1",
+    "proofPurpose": "assertionMethod",
+    "digestSHA256": "22e28df5f3abe902f44cb5176fd0a3648adb6ed1ed7d43382b1ef934e473620f",
+    "proofValue": "0JvEc57eYNvrjRbFWQHVznvVMfGsZQGIOBOZJf4CTVnqg1Uv8kSK7y1doCbZ4hwqm/qPulhSHAN43PvQndymBQ=="
+  }
+}

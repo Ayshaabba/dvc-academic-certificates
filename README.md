@@ -1,0 +1,40 @@
+# Blockchain-based Decentralized Verifiable Credentials for Academic Certificates
+
+Graduation project - Fenerbahce University, Department of Computer Engineering.
+A shell-script prototype that **creates keys, issues, signs and verifies academic
+certificates on a blockchain** and **detects tampering** (Ed25519, SHA-256,
+Merkle trees, proof of work, three nodes with majority consensus).
+
+## Requirements
+`bash`, `openssl` (>= 3.0), `jq`, `coreutils` (sha256sum, base64).
+
+## Quick start
+```bash
+git clone https://github.com/Ayshaabba/dvc-academic-certificates.git
+cd dvc-academic-certificates
+./run_demo.sh            # about two minutes (includes proof-of-work benchmark)
+```
+
+## Scripts
+| Script | Purpose |
+|---|---|
+| `scripts/chain.sh` | The blockchain: blocks, Merkle root, PoW, validation, consensus |
+| `scripts/00_init_chain.sh` | Authority key, three nodes, genesis block |
+| `scripts/01_generate_keys.sh <issuer>` | Ed25519 keys + DID, REGISTER_ISSUER block |
+| `scripts/02_create_certificate.sh ...` | Unsigned JSON certificate |
+| `scripts/03_sign_certificate.sh <issuer> <cert>` | Sign, then anchor digest (ISSUE block) |
+| `scripts/04_verify_certificate.sh <cert>` | Ledger, consensus, issuer, digest, signature, anchor, revocation |
+| `scripts/05_tamper_test.sh <cert>` | Nine attacks on certificate and ledger |
+| `scripts/06_revoke_certificate.sh ...` | REVOKE transaction |
+| `scripts/07_chain_explorer.sh [node] [block]` | Validate and print the chain |
+| `scripts/08_sync_nodes.sh` | Every node adopts the longest valid chain |
+| `scripts/09_benchmark.sh [N]` | Proof-of-work cost and verification time |
+
+## Security notes
+`keys/` and `nodes/` are git-ignored: **never commit a private key.** The network
+is simulated on one computer (three node folders, gossip = file copy) and the PoW
+difficulty is low. Educational prototype - not for production use.
+
+## Web demonstration
+
+Open `web/index.html` in any browser (no internet needed, the TweetNaCl library is in the same folder). It runs the same blockchain logic in JavaScript and adds a student wallet with selective disclosure and ten verification checks. See Section 4.13 of the report.

@@ -1,0 +1,74 @@
+classDiagram
+  class Issuer {
+    +String did
+    -PrivateKey privateKey
+    +generateKeys()
+    +createCertificate()
+    +sign(certificate)
+    +anchor(certificate)
+    +revoke(certificate)
+  }
+  class Authority {
+    -PrivateKey privateKey
+    +approve(RegisterIssuer)
+  }
+  class Certificate {
+    +String id
+    +String issuer
+    +Subject credentialSubject
+    +Proof proof
+    +canonicalize() String
+  }
+  class Transaction {
+    +String type
+    +String timestamp
+    +String sig
+    +id() String
+  }
+  class RegisterIssuer {
+    +String did
+    +String publicKeyPem
+    +String authSig
+  }
+  class Issue {
+    +String certId
+    +String digestSHA256
+  }
+  class Revoke {
+    +String certId
+    +String reason
+  }
+  class Block {
+    +int index
+    +String prevHash
+    +String merkleRoot
+    +int nonce
+    +int difficulty
+    +String hash
+    +mine()
+  }
+  class Blockchain {
+    +validate() Boolean
+    +findIssuer(did)
+    +findIssue(certId)
+    +isRevoked(certId)
+  }
+  class Node {
+    +String name
+    +gossip(Block)
+    +sync()
+  }
+  class Verifier {
+    +verify(Certificate) Boolean
+  }
+  Transaction <|-- RegisterIssuer
+  Transaction <|-- Issue
+  Transaction <|-- Revoke
+  Block "1" *-- "1..*" Transaction
+  Blockchain "1" *-- "1..*" Block
+  Node "1" o-- "1" Blockchain
+  Issuer ..> Transaction : signs
+  Authority ..> RegisterIssuer : approves
+  Issuer "1" --> "*" Certificate : issues
+  Verifier ..> Blockchain : reads
+  Verifier ..> Certificate : validates
