@@ -1,6 +1,6 @@
 """Web portal for the university and the employer. It is NOT a node: it only
-talks to the three nodes over HTTP.   python portal.py  ->  http://127.0.0.1:8000"""
-import argparse, base64, json, os, time, uuid, webbrowser
+talks to the three nodes over HTTP.   python portal.py  ->  http://127.0.0.1:8010"""
+import argparse, base64, json, os, threading, time, uuid, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
@@ -9,8 +9,8 @@ import dvc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
-ap.add_argument("--port", type=int, default=8000)
-ap.add_argument("--nodes", default="http://127.0.0.1:8001,http://127.0.0.1:8002,http://127.0.0.1:8003")
+ap.add_argument("--port", type=int, default=8010)
+ap.add_argument("--nodes", default="http://127.0.0.1:8011,http://127.0.0.1:8012,http://127.0.0.1:8013")
 ap.add_argument("--data", default=os.path.join(HERE, "chain-data"))
 ap.add_argument("--open", action="store_true")
 A = ap.parse_args()
@@ -86,7 +86,7 @@ def the_contract(st):               # only the authority can deploy, so take the
 def invoke(seed, function, **args):  # call a function of the smart contract
     address = the_contract(consensus()[1])[0]
     if not address:
-        raise Problem("the smart contract is not available, press Start network")
+        raise Problem("the smart contract is not available, press Start again")
     return submit(signed(seed, {"type": "CALL", "contract": address, "function": function, "args": args}))
 
 
@@ -172,6 +172,24 @@ def verify(cert):
     return {"genuine": all(c[1] for c in checks), "checks": checks}
 
 
+def edit(d):                        # keep a majority of good copies in the demonstration
+    url = node_url(d)
+    good = [n["url"] for n in consensus()[0] if n["state"] == "agrees"]
+    if url in good and len(good) <= NEED:
+        raise Problem("Another node is already damaged or offline. Repair it first, "
+                      "otherwise there is no majority left.")
+    return call(url + "/demo/edit", {})
+
+
+def restart(d):                     # new blockchain, new contract; the old one is kept in chain-data/old
+    for n, s in zip(NODES, every("/status")):
+        if s is None:
+            raise Problem(f"{n} is offline. Start all three nodes first.")
+    for n in NODES:
+        call(n + "/demo/reset", {})
+    return start()
+
+
 def node_url(d):
     i = d.get("node")
     if not isinstance(i, int) or not 0 <= i < len(NODES):
@@ -180,7 +198,7 @@ def node_url(d):
 
 
 API = {"/api/start": lambda d: start(), "/api/issue": issue, "/api/revoke": revoke, "/api/fake": fake, "/api/verify": verify,
-       "/api/edit": lambda d: call(node_url(d) + "/demo/edit", {}),
+       "/api/edit": edit, "/api/restart": restart,
        "/api/repair": lambda d: call(node_url(d) + "/sync", {})}
 
 
@@ -216,6 +234,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
+        if self.headers.get("X-DVC") == "1" and self.path == "/quit":
+            self.send(200, {"result": "stopping"})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         if self.headers.get("X-DVC") != "1" or size > 1_000_000 or self.path not in API:
             return self.send(403, {"error": "refused"})
         try:
@@ -226,8 +248,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send(400, {"error": f"{type(e).__name__}: {e}"})
 
 
+def open_port(host, port):          # take the port over from an older window of this program
+    for _ in range(20):
+        try:
+            return Server((host, port), Handler)
+        except OSError:
+            try:
+                call(f"http://127.0.0.1:{port}/quit", {})
+            except Exception:
+                pass
+            time.sleep(0.5)
+    raise SystemExit(f"Port {port} is used by another program. Close the old black windows and try again.")
+
+
 if __name__ == "__main__":
-    server = Server(("127.0.0.1", A.port), Handler)
+    server = open_port("127.0.0.1", A.port)
     url = f"http://127.0.0.1:{A.port}"
     print(f"Portal: {url}   (nodes: {', '.join(NODES)})", flush=True)
     for _ in range(20):             # start the network once all nodes answer

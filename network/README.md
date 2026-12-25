@@ -19,7 +19,7 @@ different (DEPLOY and CALL), so the Bash scripts cannot validate this chain.
 ## Start
 
 - **Windows:** double-click `START_NETWORK.bat`. Three node windows and one
-  portal window open, then the page http://127.0.0.1:8000.
+  portal window open, then the page http://127.0.0.1:8010.
 - **Linux:** run `bash start_network.sh`.
 
 Only Python 3.8 or newer is needed, no extra packages.
@@ -32,7 +32,9 @@ Only Python 3.8 or newer is needed, no extra packages.
 3. Close **Node 3** too. One node is not a majority, so the check fails. Start
    the network again before the next step.
 4. Press **Fake university tries to issue**. The smart contract refuses it.
-5. Close one node, add a certificate, and start that node again. It copies the missing blocks by itself.
+5. Press **Edit its last block** on one node. It is rejected. Press **Repair from
+   the others** to fix it. **Start again** makes a new blockchain at any time.
+6. Close one node, add a certificate, and start that node again. It copies the missing blocks by itself.
 
 ## Several computers
 

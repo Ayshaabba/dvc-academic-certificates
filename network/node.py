@@ -1,10 +1,10 @@
 """One blockchain node: a separate program with its own copy of the chain.
 
-  python node.py --name node1 --port 8001 --peers http://127.0.0.1:8002,http://127.0.0.1:8003
+  python node.py --name node1 --port 8011 --peers http://127.0.0.1:8012,http://127.0.0.1:8013
 
 To use several computers add "--host 0.0.0.0" and put their addresses in --peers.
 """
-import argparse, json, os, threading, time
+import argparse, json, os, shutil, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
@@ -202,6 +202,21 @@ def edit_last():                    # the attack used in the demonstration
     return 200, {"result": "edited"}
 
 
+def reset():                        # start again: the old copy is moved, not deleted
+    with LOCK:
+        home = os.path.join(A.data, A.name)
+        if load() or network_id():
+            old = os.path.join(A.data, "old", f"{A.name}-{time.time_ns()}")
+            os.makedirs(old)
+            for name in ("blocks", "network-id"):
+                if os.path.exists(os.path.join(home, name)):
+                    shutil.move(os.path.join(home, name), old)
+        os.makedirs(DIR, exist_ok=True)
+        CACHE.clear()
+    log("empty again, waiting for a new network")
+    return 200, {"result": "empty"}
+
+
 class Server(ThreadingHTTPServer):    # on Windows, refuse a port that is already in use
     allow_reuse_address = os.name != "nt"
 
@@ -244,6 +259,12 @@ class Handler(BaseHTTPRequestHandler):
                 res = 200, {"result": sync(repair=True)}
             elif self.path == "/demo/edit" and A.demo:
                 res = edit_last()
+            elif self.path == "/demo/reset" and A.demo:
+                res = reset()
+            elif self.path == "/quit" and A.demo and self.client_address[0] == "127.0.0.1":
+                self.reply(200, {"result": "stopping"})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
             else:
                 res = 404, {"error": "unknown request"}
         except Exception as e:
@@ -251,8 +272,21 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(*res)
 
 
+def open_port(host, port):          # take the port over from an older window of this program
+    for _ in range(20):
+        try:
+            return Server((host, port), Handler)
+        except OSError:
+            try:
+                call(f"http://127.0.0.1:{port}/quit", {})
+            except Exception:
+                pass
+            time.sleep(0.5)
+    raise SystemExit(f"Port {port} is used by another program. Close the old black windows and try again.")
+
+
 if __name__ == "__main__":
-    server = Server((A.host, A.port), Handler)
+    server = open_port(A.host, A.port)
     log(f"running on http://{A.host}:{A.port} (process {os.getpid()}), peers: {', '.join(PEERS) or 'none'}")
     threading.Thread(target=follow, daemon=True).start()
     try:

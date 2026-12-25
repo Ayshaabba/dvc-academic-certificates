@@ -24,13 +24,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;background:var(
 <p>Each node is a separate program with its own copy of the blockchain. They talk to each other over HTTP. The rules are in a smart contract stored on the chain, and every node runs it.</p>
 <p id="msg" role="status">Loading the nodes.</p>
 <div class="row" id="nodes"></div>
+<p><button id="restart" class="alt">Start again with a new blockchain</button></p>
 <div class="row two">
 <section><h2>University</h2>
 <label for="name">Student name</label><input id="name" value="Sample Student">
 <label for="studentId">Student number</label><input id="studentId" value="2203-00001">
 <label for="degree">Degree</label><input id="degree" value="B.Sc. Computer Engineering">
 <label for="gpa">GPA</label><input id="gpa" value="3.42">
-<button id="issue">Create, sign and anchor</button><button id="revoke" class="alt" disabled>Revoke certificate</button><button id="start" class="alt" hidden>Start network</button></section>
+<button id="issue">Create, sign and anchor</button><button id="revoke" class="alt" disabled>Revoke certificate</button></section>
 <section><h2>Employer</h2><div class="v" id="v">No certificate checked yet</div><ul id="checks"></ul>
 <button id="verify" disabled>Check certificate</button><button id="lie" class="alt" disabled>Change GPA to 4.00 and check</button></section></div>
 <section><h2>Smart contract</h2><p id="cinfo">Not deployed yet.</p>
@@ -46,10 +47,10 @@ async function nodes(){let r;try{r=await api('/api/nodes')}catch(e){say('The por
  const h=r.nodes.map((n,i)=>`<section class="${n.state}"><span class="tag">${word[n.state]}</span><h2>Node ${i+1}</h2><small>${esc(n.url)}${n.pid?' &middot; process '+n.pid:''}</small>`+
  (n.state==='rejected'?`<div class="b">${esc(n.why)}</div>`:'')+n.blocks.slice(-5).map(b=>`<div class="b"><strong>#${esc(b.index)}</strong> ${esc(b.type)}<div class="mono">${esc(b.hash)}...</div></div>`).join('')+
  (n.state==='offline'||n.state==='empty'?'':`<button class="alt" data-p="edit" data-n="${i}">Edit its last block</button><button class="alt" data-p="repair" data-n="${i}">Repair from the others</button>`)+'</section>').join('');
- if(h!==last){$('nodes').innerHTML=h;last=h}$('start').hidden=!r.nodes.every(n=>n.state==='empty');const c=r.contract;if(c){$('cinfo').textContent=c.name+' at '+c.address+', deployed by the authority in block 1. Each node runs it before accepting a block.';$('csrc').textContent=c.source;$('cst').textContent=Object.entries(c.state).map(([k,v])=>k+' = '+v).join('\n')}
+ if(h!==last){$('nodes').innerHTML=h;last=h}const c=r.contract;if(!c)$('cinfo').textContent='Not available: fewer than '+r.need+' nodes agree. Repair a node or press Start again.';if(c){$('cinfo').textContent=c.name+' at '+c.address+', deployed by the authority in block 1. Each node runs it before accepting a block.';$('csrc').textContent=c.source;$('cst').textContent=Object.entries(c.state).map(([k,v])=>k+' = '+v).join('\n')}
  if($('msg').textContent==='Loading the nodes.')say(r.agree+' of '+r.nodes.length+' nodes agree.')}
 async function act(f){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await f()}catch(e){say('Not done: '+e.message)}
- busy=false;last='';await nodes();['issue','start','fake'].forEach(i=>$(i).disabled=false);['verify','lie','revoke'].forEach(i=>$(i).disabled=!cert)}
+ busy=false;last='';await nodes();['issue','restart','fake'].forEach(i=>$(i).disabled=false);['verify','lie','revoke'].forEach(i=>$(i).disabled=!cert)}
 async function check(c){const r=await api('/api/verify',c);$('v').className='v '+(r.genuine?'y':'n');$('v').textContent=r.genuine?'GENUINE':'NOT GENUINE';
  $('checks').innerHTML=r.checks.map(k=>`<li class="${k[1]?'y':'n'}"><b>${k[1]?'PASS':'FAIL'}</b> ${esc(k[0])} <small>${esc(k[2])}</small></li>`).join('')}
 $('issue').onclick=()=>act(async()=>{const d={};for(const k of['name','studentId','degree','gpa'])d[k]=$(k).value;const r=await api('/api/issue',d);cert=r.cert;$('v').className='v';$('v').textContent='Certificate received, not checked yet';$('checks').innerHTML='';say(r.message)});
@@ -57,7 +58,7 @@ $('verify').onclick=()=>act(async()=>{await check(cert);say('Checked the origina
 $('lie').onclick=()=>act(async()=>{const c=JSON.parse(JSON.stringify(cert));c.credentialSubject.gpa=c.credentialSubject.gpa==='4.00'?'3.99':'4.00';await check(c);say('Checked a copy with a changed GPA.')});
 $('revoke').onclick=()=>act(async()=>{const r=await api('/api/revoke',cert);await check(cert);say(r.message)});
 $('fake').onclick=()=>act(async()=>say((await api('/api/fake',{})).message));
-$('start').onclick=()=>act(async()=>say((await api('/api/start',{})).message));
+$('restart').onclick=()=>act(async()=>{const r=await api('/api/restart',{});cert=null;$('v').className='v';$('v').textContent='No certificate checked yet';$('checks').innerHTML='';say(r.message)});
 $('nodes').onclick=e=>{const b=e.target.closest('[data-p]');if(b)act(async()=>{const r=await api('/api/'+b.dataset.p,{node:+b.dataset.n});say('Node '+(+b.dataset.n+1)+': '+r.result)})};
 nodes();setInterval(()=>busy||nodes(),2000);
 </script></body></html>
