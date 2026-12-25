@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts three nodes and the portal. Press Ctrl+C to stop all of them.
+# Starts three nodes and the website. Press Ctrl+C to stop all of them.
 cd "$(dirname "$0")" || exit 1
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 N=http://127.0.0.1

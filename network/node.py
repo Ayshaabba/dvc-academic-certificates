@@ -16,7 +16,7 @@ ap.add_argument("--port", type=int, required=True)
 ap.add_argument("--host", default="127.0.0.1")
 ap.add_argument("--peers", default="")
 ap.add_argument("--data", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "chain-data"))
-ap.add_argument("--demo", action="store_true", help="allow the 'edit my last block' attack")
+ap.add_argument("--demo", action="store_true", help="allow the demonstration attacks and 'start again'")
 A = ap.parse_args()
 PEERS = [p.rstrip("/") for p in A.peers.split(",") if p]
 DIR = os.path.join(A.data, A.name, "blocks")
@@ -24,6 +24,7 @@ ID_FILE = os.path.join(A.data, A.name, "network-id")   # genesis hash this node 
 os.makedirs(DIR, exist_ok=True)
 LOCK = threading.RLock()
 CACHE = {}
+PAUSE = [0]                         # after the "cut" attack, wait before copying the block back
 
 
 def log(*a):
@@ -130,6 +131,8 @@ def follow():                       # catch up after being offline
     while True:
         time.sleep(3)
         try:
+            if time.time() < PAUSE[0]:
+                continue
             me = status()
             if me["height"] and not me["valid"]:
                 continue            # damaged: wait for a repair request
@@ -141,13 +144,13 @@ def follow():                       # catch up after being offline
             log("sync problem:", e)
 
 
-def new_tx(tx):                     # check a transaction, mine it, send the block
+def new_tx(tx, difficulty):         # check a transaction, mine it, send the block
     with LOCK:
         chain = load()
         why = check(chain)
         if why:
             return 409, {"error": why}
-        b = dvc.make_block(chain[-1], [tx])
+        b = dvc.make_block(chain[-1], [tx], difficulty if difficulty in (1, 2, 3, 4) else dvc.DIFFICULTY)
         why = dvc.validate(chain + [b])[0]
         if why:
             log("REFUSED transaction:", why)
@@ -202,6 +205,17 @@ def edit_last():                    # the attack used in the demonstration
     return 200, {"result": "edited"}
 
 
+def cut_last():                     # the second attack: this node loses its last block
+    with LOCK:
+        chain = load()
+        if len(chain) < 2:
+            return 409, {"error": "no block to lose"}
+        os.remove(os.path.join(DIR, f"{len(chain) - 1:06d}.json"))
+        PAUSE[0] = time.time() + 10
+    log("ATTACK: my last block was deleted")
+    return 200, {"result": "cut"}
+
+
 def reset():                        # start again: the old copy is moved, not deleted
     with LOCK:
         home = os.path.join(A.data, A.name)
@@ -250,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data = json.loads(self.rfile.read(size) or b"{}")
             if self.path == "/tx":
-                res = new_tx(data)
+                res = new_tx(data["tx"], data.get("difficulty"))
             elif self.path == "/block":
                 res = new_block(data)
             elif self.path == "/genesis":
@@ -259,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
                 res = 200, {"result": sync(repair=True)}
             elif self.path == "/demo/edit" and A.demo:
                 res = edit_last()
+            elif self.path == "/demo/cut" and A.demo:
+                res = cut_last()
             elif self.path == "/demo/reset" and A.demo:
                 res = reset()
             elif self.path == "/quit" and A.demo and self.client_address[0] == "127.0.0.1":

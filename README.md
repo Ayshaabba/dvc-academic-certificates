@@ -32,24 +32,28 @@ cd dvc-academic-certificates
 
 ## Security notes
 `keys/` and `nodes/` are git-ignored: **never commit a private key.** The network
-is simulated on one computer (three node folders, gossip = file copy) and the PoW
+of the scripts is simulated on one computer (three node folders, gossip = file copy) and the PoW
 difficulty is low. Educational prototype - not for production use.
 
 ## Web demonstration
 
-Open `web/index.html` in any browser (no internet needed, the TweetNaCl library is in the same folder). It runs the same blockchain logic in JavaScript and adds a student wallet with selective disclosure and ten verification checks. See Section 4.13 of the report.
+On Windows, double-click `START_WEBSITE.bat`: the website opens and uses three
+separate node programs (Python 3.8 or newer). Opened directly, `web/index.html`
+simulates the three nodes inside the page. The website adds a student wallet with selective disclosure and ten verification checks. See Section 4.13 of the report.
 
 ## Smart contract and three node programs
 
-The folder `network/` runs three nodes as separate programs that talk over HTTP.
 The rules for registering, issuing and revoking are in a smart contract,
-`network/certificates.contract`, which is stored on the blockchain and run by every
-node. On Windows, double-click `network/START_NETWORK.bat`. Added on 25 December
-2026, after the report was written. See `network/README.md`.
+`network/certificates.contract`. The website deploys it in block 1 and every node
+runs it before it accepts a block. The nodes are separate programs that talk over
+HTTP. Added on 25 December 2026, after the report was written. See
+`network/README.md`.
 
 ## Screenshots
 
 ### Web page
+
+Taken before the smart contract was added.
 
 | Front page | Genuine certificate |
 |---|---|

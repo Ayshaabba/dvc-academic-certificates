@@ -6,7 +6,7 @@ import base64, hashlib, json, os
 from datetime import datetime, timezone
 import contract
 
-DIFFICULTY = 2                      # leading zero hex digits
+DIFFICULTY = 2                      # leading zero hex digits (a block may use 1 to 4)
 ZERO = "0" * 64
 
 
@@ -178,13 +178,13 @@ def block_hash(b):
                ("index", "timestamp", "prevHash", "merkleRoot", "nonce", "difficulty")))
 
 
-def make_block(prev, txs):          # proof of work (no work for the genesis block)
+def make_block(prev, txs, difficulty=DIFFICULTY):          # proof of work (no work for the genesis block)
     b = {"index": prev["index"] + 1 if prev else 0, "timestamp": now(),
          "prevHash": prev["hash"] if prev else ZERO,
          "merkleRoot": merkle([sha(canon(t)) for t in txs]),
-         "nonce": 0, "difficulty": DIFFICULTY}
+         "nonce": 0, "difficulty": difficulty}
     b["hash"] = block_hash(b)
-    while prev and not b["hash"].startswith("0" * DIFFICULTY):
+    while prev and not b["hash"].startswith("0" * difficulty):
         b["nonce"] += 1
         b["hash"] = block_hash(b)
     b["transactions"] = txs
@@ -237,7 +237,8 @@ def validate(chain):                # -> (reason, state); the reason is "" when 
                 why = "link broken (prevHash)"
             elif b["hash"] != block_hash(b):
                 why = "hash mismatch (header)"
-            elif i and not b["hash"].startswith("0" * DIFFICULTY):
+            elif i and not (type(b["difficulty"]) is int and 1 <= b["difficulty"] <= 4
+                            and b["hash"].startswith("0" * b["difficulty"])):
                 why = "proof of work missing"
             elif b["merkleRoot"] != merkle([sha(canon(t)) for t in txs]):
                 why = "Merkle root mismatch (transactions modified)"
