@@ -1,0 +1,26 @@
+# Smart contract of the project. This text is stored in block 1 of the
+# blockchain, and every node runs it for every call.
+# "sender" is the DID of the key that signed the call.
+
+contract AcademicCertificates
+
+on deploy
+  set authority = sender
+
+function registerUniversity(university, name)
+  require sender == authority else "only the authority can register a university"
+  require not registered[university] else "this university is already registered"
+  set registered[university] = name
+
+function issue(certId, fingerprint)
+  require registered[sender] else "only a registered university can issue a certificate"
+  require fingerprint else "the fingerprint is missing"
+  require not fingerprintOf[certId] else "this certificate was already issued"
+  set fingerprintOf[certId] = fingerprint
+  set issuerOf[certId] = sender
+
+function revoke(certId, reason)
+  require issuerOf[certId] == sender else "only the university that issued it can revoke it"
+  require not revoked[certId] else "this certificate is already revoked"
+  require reason else "a reason is needed"
+  set revoked[certId] = reason

@@ -39,6 +39,14 @@ difficulty is low. Educational prototype - not for production use.
 
 Open `web/index.html` in any browser (no internet needed, the TweetNaCl library is in the same folder). It runs the same blockchain logic in JavaScript and adds a student wallet with selective disclosure and ten verification checks. See Section 4.13 of the report.
 
+## Smart contract and three node programs
+
+The folder `network/` runs three nodes as separate programs that talk over HTTP.
+The rules for registering, issuing and revoking are in a smart contract,
+`network/certificates.contract`, which is stored on the blockchain and run by every
+node. On Windows, double-click `network/START_NETWORK.bat`. Added on 25 December
+2026, after the report was written. See `network/README.md`.
+
 ## Screenshots
 
 ### Web page
