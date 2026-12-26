@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-// The same rules as network/certificates.contract, written for Ethereum.
-// msg.sender is the Ethereum address that signed the call.
+// The smart contract of the project. Every node runs it for every call.
+// msg.sender is the address of the key that signed the call.
 contract AcademicCertificates {
     address public authority;
     mapping(address => string) public registered;     // university  => name

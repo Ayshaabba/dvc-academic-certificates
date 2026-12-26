@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 FILES = {"/": ("index.html", "text/html; charset=utf-8"),
-         "/nacl-fast.min.js": ("nacl-fast.min.js", "text/javascript")}
+         **{"/" + n: (n, "text/javascript; charset=utf-8") for n in ("nacl-fast.min.js", "evm.js", "contract.js")}}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=8010)
 ap.add_argument("--nodes", default="http://127.0.0.1:8011,http://127.0.0.1:8012,http://127.0.0.1:8013")

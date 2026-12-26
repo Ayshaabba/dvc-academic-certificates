@@ -7,14 +7,22 @@ them when it is opened with `START_WEBSITE.bat`. It was added on 25 December
 
 ## The smart contract
 
-`certificates.contract` holds the rules: who may register a university, who may
-issue a certificate and who may revoke it. The authority deploys it, so its text
-is stored in block 1. For every call, each node runs the contract itself and
-refuses the block if a rule fails. The language is small and made for this
-project (it is not Solidity): it can only check conditions and store text.
+The contract is written in Solidity: `../ethereum/AcademicCertificates.sol`.
 
-The website has the same rules in JavaScript, so it can check the chains itself.
-The Bash scripts have an older transaction format and cannot validate this chain.
+1. It is compiled to bytecode (`ethereum/compile.js` writes `web/contract.js`).
+2. The authority deploys it: a DEPLOY transaction stores the bytecode in block 1.
+3. Registering, issuing and revoking are CALL transactions to its functions.
+4. Every node runs the bytecode in `evm.py`, a small Ethereum Virtual Machine.
+   If a `require` fails, the node refuses the block.
+
+This is the project's own blockchain, not the Ethereum network. The EVM has no
+gas prices, no ether and no calls to other contracts. A limit on the number of
+steps replaces gas. The sender's address is the first 160 bits of the SHA-256 of
+its Ed25519 public key (Ethereum itself uses another type of key).
+
+The website has the same EVM in JavaScript (`web/evm.js`), so it can check the
+chains itself. The Bash scripts have an older transaction format without a smart
+contract and cannot validate this chain.
 
 ## Start
 
@@ -52,7 +60,6 @@ The firewall of each computer must allow the port. Use a trusted network only:
 | File | Function |
 |---|---|
 | `dvc.py` | Hashes, Ed25519 signatures, blocks, validation |
-| `certificates.contract` | The smart contract |
-| `contract.py` | Runs smart contracts |
+| `evm.py` | Runs the Solidity contract |
 | `node.py` | One node: stores, mines, sends, receives and checks blocks |
 | `portal.py` | Opens the website and passes its requests to the nodes (not a node) |

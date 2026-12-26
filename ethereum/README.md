@@ -1,8 +1,16 @@
 # The smart contract in Solidity (Ethereum)
 
-`AcademicCertificates.sol` has the same rules as `network/certificates.contract`.
-It was added on 26 December 2026, after the report was written. It is a separate
-version: the website uses the project's own blockchain, not Ethereum.
+`AcademicCertificates.sol` is the smart contract of the project. The website
+deploys it on the project's own blockchain, and the three nodes run it (see
+`network/README.md`). It was added on 26 December 2026, after the report was
+written.
+
+After a change, compile it again:
+
+    npm install solc@0.8.30
+    node ethereum/compile.js
+
+The same file also runs on Ethereum. That is easy to show in Remix.
 
 ## Run it in Remix (nothing to install)
 

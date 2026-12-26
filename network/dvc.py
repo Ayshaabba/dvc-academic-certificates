@@ -1,10 +1,10 @@
 """The blockchain: hashes, signatures, blocks and validation (same block format
 as scripts/chain.sh). The certificate rules are NOT here: they are in the smart
-contract that is stored on the chain (certificates.contract).
+contract that is stored on the chain (ethereum/AcademicCertificates.sol).
 Only the Python standard library is used."""
-import base64, hashlib, json, os
+import base64, hashlib, json
 from datetime import datetime, timezone
-import contract
+import evm
 
 DIFFICULTY = 2                      # leading zero hex digits (a block may use 1 to 4)
 ZERO = "0" * 64
@@ -116,7 +116,6 @@ def verify(pub, msg, sig):
 
 # ---- keys as PEM files, the same format OpenSSL uses -------------------------
 PUB = bytes.fromhex("302a300506032b6570032100")
-PRIV = bytes.fromhex("302e020100300506032b657004220420")
 
 
 def _pem(kind, der):
@@ -138,16 +137,8 @@ def did(pem):                       # first 128 bits of SHA-256(public key)
     return "did:dvc:" + sha(PUB + _der(pem, PUB))[:32]
 
 
-def load_key(path):                 # read the private key, or create it
-    if os.path.exists(path):
-        with open(path) as f:
-            return _der(f.read(), PRIV)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    seed = os.urandom(32)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(_pem("PRIVATE", PRIV + seed) + "\n")
-    return seed
+def address(pem):                   # Ethereum-style address: 160 bits of the same hash
+    return "0x" + sha(PUB + _der(pem, PUB))[:40]
 
 
 # ---- transactions and blocks -------------------------------------------------
@@ -202,21 +193,19 @@ def apply_tx(tx, st):               # returns "" when the transaction is allowed
     tid = sha(body(tx))
     if tid in st["seen"]:
         return "this transaction was already used"
+    me = address(tx["publicKeyPem"])    # msg.sender in Solidity
     try:
-        if kind == "DEPLOY":        # store the contract on the chain
+        if kind == "DEPLOY":        # store the compiled Solidity contract on the chain
             if sender != did(st["authority"]):
                 return "only the authority can deploy a smart contract"
-            name, functions = contract.parse(tx["source"])
-            state = contract.run(tx["source"], {}, "on deploy", sender, {}) if "on deploy" in functions else {}
-            st["contracts"]["contract:" + tid[:32]] = {"name": name, "source": tx["source"], "state": state}
+            code, storage = evm.deploy(tx["bytecode"], me)
+            st["contracts"]["0x" + tid[:40]] = {"code": code, "storage": storage}
         else:                       # run a function of a stored contract
             c = st["contracts"].get(tx["contract"])
             if not c:
                 return "there is no smart contract at this address"
-            if tx["function"] == "on deploy":
-                return "on deploy runs only once"
-            c["state"] = contract.run(c["source"], c["state"], tx["function"], sender, tx["args"])
-    except contract.Refused as e:
+            c["storage"] = evm.call(c["code"], c["storage"], me, tx["function"], tx["args"])[1]
+    except evm.Refused as e:
         return f"smart contract refused: {e}"
     st["seen"].add(tid)
     return ""

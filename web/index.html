@@ -179,7 +179,7 @@ details>pre{margin-top:8px}summary{cursor:pointer;font-size:13px}
 
       <section class="card">
         <h2>Smart contract</h2>
-        <p class="hint">The contract is stored on the blockchain. Every node runs it before it accepts a block. Try to break its rules:</p>
+        <p class="hint">Written in Solidity, the language of Ethereum. Its compiled bytecode is stored on this blockchain, and every node runs it in a small Ethereum Virtual Machine before it accepts a block. Try to break its rules:</p>
         <div class="row">
           <button class="att" data-c="issue" disabled>Unregistered university issues</button>
           <button class="att" data-c="register" disabled>University registers itself</button>
@@ -187,7 +187,8 @@ details>pre{margin-top:8px}summary{cursor:pointer;font-size:13px}
         </div>
         <div class="status" id="scMsg" aria-live="polite">Not deployed yet. Complete step 1.</div>
         <div class="mono" id="scAddr"></div>
-        <details><summary>Contract code</summary><pre id="scCode"></pre></details>
+        <details><summary>Contract code (Solidity)</summary><pre id="scCode"></pre></details>
+        <details><summary>Compiled bytecode on the blockchain</summary><pre id="scByte" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
         <details><summary>Data stored by the contract</summary><pre id="scState">Empty.</pre></details>
       </section>
 
@@ -209,35 +210,9 @@ details>pre{margin-top:8px}summary{cursor:pointer;font-size:13px}
   </div>
 </div>
 
-<script type="text/plain" id="contractSource">
-# Smart contract of the project. This text is stored in block 1 of the
-# blockchain, and every node runs it for every call.
-# "sender" is the DID of the key that signed the call.
-
-contract AcademicCertificates
-
-on deploy
-  set authority = sender
-
-function registerUniversity(university, name)
-  require sender == authority else "only the authority can register a university"
-  require not registered[university] else "this university is already registered"
-  set registered[university] = name
-
-function issue(certId, fingerprint)
-  require registered[sender] else "only a registered university can issue a certificate"
-  require fingerprint else "the fingerprint is missing"
-  require not fingerprintOf[certId] else "this certificate was already issued"
-  set fingerprintOf[certId] = fingerprint
-  set issuerOf[certId] = sender
-
-function revoke(certId, reason)
-  require issuerOf[certId] == sender else "only the university that issued it can revoke it"
-  require not revoked[certId] else "this certificate is already revoked"
-  require reason else "a reason is needed"
-  set revoked[certId] = reason
-</script>
 <script src="nacl-fast.min.js"></script>
+<script src="evm.js"></script>
+<script src="contract.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -253,6 +228,7 @@ const vsig=(pk,o,s)=>{try{return nacl.sign.detached.verify(enc.encode(canon(o)),
 const DER=[0x30,0x2a,0x30,5,6,3,0x2b,0x65,0x70,3,0x21,0];          // header of an Ed25519 public key
 const der=pub=>Uint8Array.from(DER.concat(Array.from(pub)));
 const didOf=async pub=>'did:dvc:'+hex(await crypto.subtle.digest('SHA-256',der(pub))).slice(0,32);
+const addrOf=async pub=>'0x'+hex(await crypto.subtle.digest('SHA-256',der(pub))).slice(0,40);   // msg.sender in Solidity
 const pemOf=pub=>'-----BEGIN PUBLIC KEY-----\n'+b64(der(pub))+'\n-----END PUBLIC KEY-----';
 const unpem=t=>{const d=unb64(t.trim().split('\n').slice(1,-1).join(''));if(d.length!==44||DER.some((x,i)=>d[i]!==x))throw Error('not an Ed25519 key');return d.slice(12)};
 const short=(h,n)=>h.slice(0,n||10)+'…';
@@ -261,60 +237,9 @@ const FIELDS=['name','studentNo','degree','gpa'];
 const bodyOf=c=>{const x=clone(c);delete x.proof;return x};
 
 const S={auth:null,iss:null,holder:null,wallet:null,pres:null,prev:null,nodes:[[],[],[]],info:[{},{},{}],cert:null,shown:null,busy:false,anchored:false};
-const CONTRACT=$('contractSource').textContent.trim()+'\n';
 let LIVE=false,seq=0;
 
 function log(m){const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+'  '+m;const l=$('log');l.prepend(d)}
-
-/* ---------- smart contract (same rules as network/contract.py) ---------- */
-const NAME='[A-Za-z_][A-Za-z0-9_]*', VALUE='(?:'+NAME+'\\['+NAME+'\\]|'+NAME+'|"[^"]*")';
-const RX={
-  contract:new RegExp('^contract ('+NAME+')$'),
-  fn:new RegExp('^function ('+NAME+')\\(((?:'+NAME+'(?:, *'+NAME+')*)?)\\)$'),
-  require:new RegExp('^require (not )?('+VALUE+')(?: (==|!=) ('+VALUE+'))? else "([^"]*)"$'),
-  set:new RegExp('^set ('+NAME+'|'+NAME+'\\['+NAME+'\\]) = ('+VALUE+')$')};
-const refuse=m=>{throw Error('smart contract refused: '+m)};
-function parseContract(src){
-  if(src.length>10000) refuse('contract is too long');
-  let name='',steps=null;const fns=new Map();
-  src.split('\n').forEach((l,i)=>{
-    l=l.trim();let m;
-    if(!l||l[0]==='#') return;
-    if(m=RX.contract.exec(l)) name=m[1];
-    else if(l==='on deploy') fns.set(l,{args:[],steps:steps=[]});
-    else if(m=RX.fn.exec(l)){
-      const args=m[2]?m[2].split(',').map(a=>a.trim()):[];
-      if(fns.has(m[1])||args.includes('sender')||new Set(args).size!==args.length) refuse('contract line '+(i+1)+': name used twice');
-      fns.set(m[1],{args,steps:steps=[]});
-    }
-    else if(steps&&(m=RX.require.exec(l))) steps.push({not:!!m[1],left:m[2],op:m[3],right:m[4],msg:m[5]});
-    else if(steps&&(m=RX.set.exec(l))) steps.push({set:m[1],value:m[2]});
-    else refuse('contract line '+(i+1)+': not understood');
-  });
-  if(!name) refuse('contract has no name');
-  return {name,fns};
-}
-function runContract(src,state,fn,sender,args){
-  const f=parseContract(src).fns.get(fn);
-  if(!f) refuse("the contract has no function '"+fn+"'");
-  const given=Object.keys(args);
-  if(given.length!==f.args.length||!f.args.every(a=>given.includes(a)&&typeof args[a]==='string'&&args[a].length<=500))
-    refuse(fn+' needs: '+(f.args.join(', ')||'nothing'));
-  const local=new Map(Object.entries(args));local.set('sender',sender);
-  state=new Map(state);
-  const place=t=>{const m=/^(.*)\[(.*)\]$/.exec(t);return m?m[1]+'['+read(m[2])+']':t};
-  const read=t=>t[0]==='"'?t.slice(1,-1):local.has(t)?local.get(t):state.get(place(t))||'';
-  for(const s of f.steps){
-    if(s.set){
-      if(local.has(s.set)) refuse('cannot change '+s.set);
-      state.set(place(s.set),read(s.value));
-    }else{
-      const ok=s.op?(read(s.left)===read(s.right))===(s.op==='=='):read(s.left)!=='';
-      if(ok===s.not) refuse(s.msg);
-    }
-  }
-  return state;
-}
 
 /* ---------- chain primitives (same format as network/dvc.py) ---------- */
 const blockHash=b=>sha([b.index,b.timestamp,b.prevHash,b.merkleRoot,b.nonce,b.difficulty].join('|'));
@@ -358,14 +283,11 @@ async function applyTx(t,st){                       // throws an Error when the 
   if(st.seen.has(id)) throw Error('this transaction was already used');
   if(t.type==='DEPLOY'){
     if(t.sender!==st.authority) throw Error('only the authority can deploy a smart contract');
-    const c=parseContract(t.source);
-    st.contracts.set('contract:'+id.slice(0,32),{name:c.name,source:t.source,block:st.block,
-      state:c.fns.has('on deploy')?runContract(t.source,new Map(),'on deploy',t.sender,{}):new Map()});
+    st.contracts.set('0x'+id.slice(0,40),Object.assign({block:st.block,bytecode:t.bytecode},EVM.deploy(t.bytecode,await addrOf(pub))));
   }else{
     const c=st.contracts.get(t.contract);
     if(!c) throw Error('there is no smart contract at this address');
-    if(t.function==='on deploy') throw Error('on deploy runs only once');
-    c.state=runContract(c.source,c.state,t.function,t.sender,t.args);
+    c.storage=EVM.call(c.code,c.storage,await addrOf(pub),t.function,t.args).storage;
   }
   st.seen.add(id);
 }
@@ -444,6 +366,8 @@ async function submit(tx,diff,onProg){              // one node checks it, mines
   return {index:b.index,nonce:b.nonce,ms:Math.round(performance.now()-t0),node:n+1,
     accepted:S.nodes.filter(ch=>ch.some(x=>x.hash===b.hash)).length};
 }
+const ask=(c,fn,...args)=>EVM.call(c.code,c.storage,'0x'+'0'.repeat(40),fn,args).out;   // read the contract, no transaction needed
+const askText=(...a)=>EVM.text(ask(...a)),askAddr=(...a)=>EVM.address(ask(...a));
 async function callContract(key,fn,args,diff,onProg){
   const c=(await assess()).contract;
   if(!c) throw Error('the smart contract is not available, because the nodes do not agree');
@@ -470,7 +394,7 @@ async function renderNodes(){
     ch.forEach((b,k)=>{
       if(k>0){const l=document.createElement('div');l.className='link';n.appendChild(l)}
       const d=document.createElement('div');d.className='blk';
-      const types=(b.transactions||[]).map(t=>t.function||t.type).join(', ');
+      const types=(b.transactions||[]).map(t=>t.function?String(t.function).split('(')[0]:t.type).join(', ');
       d.innerHTML='<b>#'+b.index+'</b><span></span><code></code>';
       d.children[1].textContent=types;
       d.children[2].textContent='hash '+short(b.hash,12)+(b.index?'  nonce '+b.nonce:'');
@@ -480,9 +404,17 @@ async function renderNodes(){
   });
 }
 function renderContract(c){
-  $('scCode').textContent=c?c.source:CONTRACT;
-  $('scAddr').textContent=c&&S.auth?c.name+' at '+c.address+', deployed in block #'+c.block:'';
-  $('scState').textContent=c&&S.auth?[...c.state].map(x=>x[0]+' = '+x[1]).join('\n'):'Empty.';
+  $('scCode').textContent=CONTRACT.source;
+  const on=c&&S.auth;
+  $('scAddr').textContent=on?CONTRACT.name+' at '+c.address+', deployed in block #'+c.block+(c.bytecode===CONTRACT.bytecode?'':' (different bytecode!)'):'';
+  $('scByte').textContent='Compiler '+CONTRACT.compiler+', '+(CONTRACT.bytecode.length/2-1)+' bytes\n\n'+(on?c.bytecode:CONTRACT.bytecode);
+  if(!on){$('scState').textContent='Empty.';return}
+  const l=['authority() = '+askAddr(c,'authority()'),'registered('+S.iss.addr+') = '+askText(c,'registered(address)',S.iss.addr)];
+  if(S.cert&&S.anchored){const id=S.cert.id;
+    l.push('fingerprintOf('+id+') = '+askText(c,'fingerprintOf(string)',id),'issuerOf('+id+') = '+askAddr(c,'issuerOf(string)',id),
+      'revoked('+id+') = '+(askText(c,'revoked(string)',id)||'(empty)'),
+      'verify(certificate, its fingerprint) = '+askText(c,'verify(string,string)',id,askText(c,'fingerprintOf(string)',id)))}
+  $('scState').textContent=l.join('\n');
 }
 function renderCert(){
   $('certView').textContent=S.pres?JSON.stringify(S.pres,null,2):(S.cert?JSON.stringify(S.cert,null,2):'No certificate yet.');
@@ -512,13 +444,13 @@ $('diff').addEventListener('input',e=>{$('diffV').textContent=e.target.value});
 $('bInit').onclick=()=>busy(async()=>{
   $('initStatus').textContent='Starting\u2026';
   const auth=nacl.sign.keyPair(),iss=nacl.sign.keyPair(),holder=nacl.sign.keyPair();
-  for(const k of [auth,iss,holder]) k.did=await didOf(k.publicKey);
+  for(const k of [auth,iss,holder]) {k.did=await didOf(k.publicKey);k.addr=await addrOf(k.publicKey)}
   const gtx={type:'GENESIS',authorityPublicKeyPem:pemOf(auth.publicKey),timestamp:new Date().toISOString()};
   const g={index:0,timestamp:gtx.timestamp,prevHash:ZERO,merkleRoot:await merkle([await txHash(gtx)]),nonce:0,difficulty:2,transactions:[gtx]};
   g.hash=await blockHash(g);
   await newNetwork(g);
-  await submit(await mkTx(auth,{type:'DEPLOY',source:CONTRACT}),2);
-  await callContract(auth,'registerUniversity',{university:iss.did,name:'Demo University'},2);
+  await submit(await mkTx(auth,{type:'DEPLOY',bytecode:CONTRACT.bytecode}),2);
+  await callContract(auth,'registerUniversity(address,string)',[iss.addr,'Demo University'],2);
   S.auth=auth;S.iss=iss;S.holder=holder;
   $('initStatus').textContent='';
   $('scMsg').textContent='Deployed by the authority. The university is registered.';
@@ -547,7 +479,7 @@ $('bAnchor').onclick=()=>busy(async()=>{
   const diff=+$('diff').value;
   const digest=await sha(canon(bodyOf(S.cert)));
   $('mineStatus').textContent='Mining\u2026';
-  const b=await callContract(S.iss,'issue',{certId:S.cert.id,fingerprint:digest},diff,n=>{$('mineStatus').textContent='Mining\u2026 '+n+' attempts'});
+  const b=await callContract(S.iss,'issue(string,string)',[S.cert.id,digest],diff,n=>{$('mineStatus').textContent='Mining\u2026 '+n+' attempts'});
   S.anchored=true;
   $('mineStatus').textContent='The smart contract accepted it. Block #'+b.index+' mined in '+b.ms+' ms after '+(b.nonce+1)+' attempts (difficulty '+diff+'). Stored by '+b.accepted+' of 3 nodes.';
   log('Contract function issue() anchored in block #'+b.index+', digest '+short(digest,12)+'. No personal data on-chain.');
@@ -574,11 +506,11 @@ async function verify(p,vch){
   add('Issuer\u2019s Ed25519 signature is valid',sigOk?'pass':'fail',sigOk?'Signature matches the certificate content.':'Signature does not match. The certificate was changed or the signature is damaged.');
   let reg=false,issued=false,revoked=false,digest='';
   if(chainOk&&hasProof){
-    const get=k=>(a.contract&&a.contract.state.get(k))||'';      // what the smart contract stores
-    reg=!!get('registered['+c.issuer+']')&&didOk;
+    const k=a.contract,uni=didOk?await addrOf(unb64(c.proof.publicKey)):'';      // ask the smart contract
     digest=await sha(canon(bodyOf(c)));
-    issued=get('fingerprintOf['+c.id+']')===digest&&get('issuerOf['+c.id+']')===c.issuer;
-    revoked=!!get('revoked['+c.id+']');
+    reg=!!(k&&uni&&askText(k,'registered(address)',uni));
+    issued=!!(k&&uni)&&askText(k,'fingerprintOf(string)',c.id)===digest&&askAddr(k,'issuerOf(string)',c.id)===uni;
+    revoked=!!(k&&askText(k,'revoked(string)',c.id));
   }
   add('Issuer is registered on the chain',chainOk?(reg?'pass':'fail'):'skip',reg?'Registered in the smart contract by the authority.':'The smart contract does not know this issuer.');
   add('Certificate digest is anchored on the chain',chainOk?(issued?'pass':'fail'):'skip',issued?'SHA-256 '+short(digest,16):'The smart contract holds no such digest ('+(digest?short(digest,12):'n/a')+').');
@@ -648,7 +580,7 @@ const attacks={
   },
   block:async()=>{
     if(LIVE) await api('/api/demo',{node:0,action:'edit'});
-    else{const ch=S.nodes[0],t=ch[ch.length-1].transactions[0];t.args.fingerprint?t.args.fingerprint='f'.repeat(64):t.timestamp='2000-01-01T00:00:00Z'}
+    else{const ch=S.nodes[0],t=ch[ch.length-1].transactions[0];/^issue\(/.test(t.function)?t.args[1]='f'.repeat(64):t.timestamp='2000-01-01T00:00:00Z'}
     log('Attack: a transaction inside node 1\u2019s last block was edited.');
   },
   trunc:async()=>{
@@ -676,7 +608,7 @@ $('bSync').onclick=()=>busy(async()=>{
 });
 $('bRevoke').onclick=()=>busy(async()=>{
   $('mineStatus').textContent='Mining revocation\u2026';
-  const b=await callContract(S.iss,'revoke',{certId:S.cert.id,reason:'Revoked by issuer'},+$('diff').value);
+  const b=await callContract(S.iss,'revoke(string,string)',[S.cert.id,'Revoked by issuer'],+$('diff').value);
   $('mineStatus').textContent='The smart contract accepted the revocation in block #'+b.index+'.';
   log('Contract function revoke() anchored in block #'+b.index);
   await run();
@@ -684,11 +616,11 @@ $('bRevoke').onclick=()=>busy(async()=>{
 
 /* ---------- attacks on the smart contract ---------- */
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>busy(async()=>{
-  const k=nacl.sign.keyPair(),me=await didOf(k.publicKey),m=$('scMsg');
+  const k=nacl.sign.keyPair(),me=await addrOf(k.publicKey),m=$('scMsg');
   const [who,fn,args]={
-    issue:['An unregistered university called issue()','issue',{certId:'urn:uuid:'+crypto.randomUUID(),fingerprint:'f'.repeat(64)}],
-    register:['A fake university called registerUniversity() for itself','registerUniversity',{university:me,name:'Fake University'}],
-    revoke:['Another key called revoke() on this certificate','revoke',{certId:S.cert?S.cert.id:'',reason:'attack'}]}[b.dataset.c];
+    issue:['An unregistered university called issue()','issue(string,string)',['urn:uuid:'+crypto.randomUUID(),'f'.repeat(64)]],
+    register:['A fake university called registerUniversity() for itself','registerUniversity(address,string)',[me,'Fake University']],
+    revoke:['Another key called revoke() on this certificate','revoke(string,string)',[S.cert?S.cert.id:'','attack']]}[b.dataset.c];
   m.textContent='Asking the nodes\u2026';
   try{const r=await callContract(k,fn,args,2);m.textContent='ATTACK WORKED: '+who+' (block #'+r.index+').'}
   catch(e){m.textContent=who+'. REFUSED: '+e.message+'.'}

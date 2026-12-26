@@ -196,8 +196,8 @@ def edit_last():                    # the attack used in the demonstration
         if not chain:
             return 409, {"error": "no blocks"}
         t = chain[-1]["transactions"][0]
-        if t.get("args", {}).get("fingerprint"):
-            t["args"]["fingerprint"] = "f" * 64
+        if str(t.get("function", "")).startswith("issue("):
+            t["args"][1] = "f" * 64
         else:
             t["timestamp"] = "2000-01-01T00:00:00Z"
         write(chain[-1])
