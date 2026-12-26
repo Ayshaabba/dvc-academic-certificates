@@ -3,7 +3,7 @@
 Graduation project - Fenerbahce University, Department of Computer Engineering.
 A shell-script prototype that **creates keys, issues, signs and verifies academic
 certificates on a blockchain** and **detects tampering** (Ed25519, SHA-256,
-Merkle trees, proof of work, three nodes with majority consensus).
+Merkle trees, proof of work, three nodes with majority consensus). 
 
 ## Requirements
 `bash`, `openssl` (>= 3.0), `jq`, `coreutils` (sha256sum, base64).
@@ -47,8 +47,7 @@ The rules for registering, issuing and revoking are in a Solidity smart contract
 `ethereum/AcademicCertificates.sol`. The website deploys its bytecode in block 1 of
 the project's own blockchain (not the Ethereum network), and every node runs it in a
 small Ethereum Virtual Machine, `network/evm.py`, before it accepts a block. The
-nodes are separate programs that talk over HTTP. Added on 25 and 26 December 2026,
-after the report was written. See `network/README.md` and `ethereum/README.md`.
+nodes are separate programs that talk over HTTP. See `network/README.md` and `ethereum/README.md`.
 
 ## Screenshots
 
