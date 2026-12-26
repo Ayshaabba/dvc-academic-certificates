@@ -3,7 +3,7 @@
 Graduation project - Fenerbahce University, Department of Computer Engineering.
 A shell-script prototype that **creates keys, issues, signs and verifies academic
 certificates on a blockchain** and **detects tampering** (Ed25519, SHA-256,
-Merkle trees, proof of work, three nodes with majority consensus).
+Merkle trees, proof of work, three nodes with majority consensus). 
 
 ## Requirements
 `bash`, `openssl` (>= 3.0), `jq`, `coreutils` (sha256sum, base64).
