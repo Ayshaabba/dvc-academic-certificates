@@ -3,7 +3,7 @@
 `AcademicCertificates.sol` is the smart contract of the project. The website
 deploys it on the project's own blockchain, and the three nodes run it (see
 `network/README.md`). 
-After a change, compile it again:
+After a change, compile it again: 
 
     npm install solc@0.8.30
     node ethereum/compile.js
