@@ -590,7 +590,10 @@ const attacks={
     log('Attack: node 1 lost its last block.'+(LIVE?' It copies it back from the others by itself after some seconds.':''));
   }
 };
-document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>busy(()=>run(attacks[b.dataset.a])));
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
+  await busy(()=>run(attacks[b.dataset.a]));
+  if(b.dataset.a==='block'||b.dataset.a==='trunc') $('nodes').scrollIntoView({block:'center'});   // show what happened to node 1
+});
 
 $('bRestore').onclick=()=>busy(async()=>{log('Fresh honest presentation built.');await run()});
 
