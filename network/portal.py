@@ -48,7 +48,12 @@ def chains():                       # the website checks these chains itself
 
 
 def new(d):                         # new blockchain; the old one is kept in chain-data/old
-    for i, s in enumerate(every("/status"), 1):
+    for _ in range(20):             # the nodes may still be starting
+        ready = every("/status")
+        if all(ready):
+            break
+        time.sleep(0.4)
+    for i, s in enumerate(ready, 1):
         if s is None:
             raise Problem(f"Node {i} is not running. Open START_WEBSITE.bat again")
     for n in NODES:
@@ -139,7 +144,7 @@ if __name__ == "__main__":
     url = f"http://127.0.0.1:{A.port}"
     print(f"Website: {url}   (nodes: {', '.join(NODES)})", flush=True)
     if A.open:
-        webbrowser.open(url)
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

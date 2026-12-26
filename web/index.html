@@ -238,6 +238,7 @@ const bodyOf=c=>{const x=clone(c);delete x.proof;return x};
 
 const S={auth:null,iss:null,holder:null,wallet:null,pres:null,prev:null,nodes:[[],[],[]],info:[{},{},{}],cert:null,shown:null,busy:false,anchored:false};
 let LIVE=false,seq=0;
+const starting=()=>!S.auth&&performance.now()<10000;       // the node programs need a moment
 
 function log(m){const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+'  '+m;const l=$('log');l.prepend(d)}
 
@@ -383,12 +384,12 @@ async function renderNodes(){
   if(!S.auth&&!LIVE){box.innerHTML='<div class="empty">No network yet.</div>';return}
   box.innerHTML='';
   S.nodes.forEach((ch,i)=>{
-    const s=a.st[i],f=S.info[i],wait=!S.auth&&!f.offline;const n=document.createElement('div');n.className='node'+(s.ok||wait?'':' bad');
+    const s=a.st[i],f=S.info[i],wait=!S.auth&&!f.offline;const n=document.createElement('div');n.className='node'+(s.ok||wait||starting()?'':' bad');
     const behind=s.ok&&a.best&&s.head!==a.best.head;
     const h=document.createElement('div');h.className='nh';
-    h.innerHTML='<span>Node '+(i+1)+(a.best&&a.best.idx[0]===i&&S.auth?' (miner)':'')+'</span><span class="pill '+(wait?'':s.ok?(behind?'warn':''):'bad')+'">'+(wait?'running':s.ok?(behind?'behind':'valid'):f.offline?'offline':'rejected')+'</span>';
+    h.innerHTML='<span>Node '+(i+1)+(a.best&&a.best.idx[0]===i&&S.auth?' (miner)':'')+'</span><span class="pill '+(wait?'':s.ok?(behind?'warn':''):f.offline&&starting()?'warn':'bad')+'">'+(wait?'running':s.ok?(behind?'behind':'valid'):f.offline?(starting()?'starting':'offline'):'rejected')+'</span>';
     n.appendChild(h);
-    if(LIVE){const w=document.createElement('div');w.className='mono';w.textContent=f.offline?'program not running':'process '+f.pid+', port '+String(f.url).split(':').pop();n.appendChild(w)}
+    if(LIVE){const w=document.createElement('div');w.className='mono';w.textContent=f.offline?(starting()?'starting\u2026':'program not running'):'process '+f.pid+', port '+String(f.url).split(':').pop();n.appendChild(w)}
     if(wait){box.appendChild(n);return}
     if(!s.ok&&!f.offline){const w=document.createElement('div');w.className='why';w.textContent=s.reason;n.appendChild(w)}
     ch.forEach((b,k)=>{
@@ -632,15 +633,16 @@ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>busy(async()=>{
   if(location.protocol.startsWith('http')){try{setNodes((await api('/api/chains')).nodes);LIVE=true}catch(e){}}
   setBtns();await renderNodes();
   let last='';
-  if(LIVE) setInterval(async()=>{                 // show nodes that stop or come back
+  const poll=async()=>{                           // show nodes that stop or come back
     if(S.busy) return;
     const k=seq;let l=null;
     try{l=(await api('/api/chains')).nodes}catch(e){}
     if(S.busy||k!==seq) return;
     if(l) setNodes(l);else{S.info=S.info.map(n=>Object.assign({},n,{offline:true}));S.nodes=[[],[],[]]}
     const now=JSON.stringify([S.info,S.nodes]);
-    if(now!==last){last=now;await renderNodes()}
-  },2500);
+    if(now!==last||S.info.some(n=>n.offline)){last=now;await renderNodes()}
+  };
+  if(LIVE) for(;;){await poll().catch(()=>{});await new Promise(r=>setTimeout(r,starting()&&S.info.some(n=>n.offline)?300:2500))}
 })();
 })();
 </script>
